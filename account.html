@@ -1667,11 +1667,14 @@ function supCard() {
     const seg = MODES.map(([m,lbl])=>`<button type="button" data-m="${m}" class="${m===chartMode?'on':''}" onclick="setChart('${m}')">${lbl}</button>`).join('');
     const kinds = KINDS.map(([k,lbl])=>`<button type="button" data-m="${k}" class="${k===pieKind?'on':''}" onclick="setKind('${k}')">${lbl}</button>`).join('');
     const bys = [['type','By type'],['supplier','By supplier']].map(([k,lbl])=>`<button type="button" data-m="${k}" class="${k===fireBy?'on':''}" onclick="setBy('${k}')">${lbl}</button>`).join('');
-   class="${k===fireBy?'on':''}" onclick="setBy('${k}')">${lbl}</button>`).join('');
     return `<div class="card" id="supCard" style="${pieKind==='fire'?'--tint:'+FIRE_TINT:''}">
     <div class="kindrow">
     <div class="seg kind" data-m="${pieKind}" style="--sw:128px"><i class="sind"></i>${kinds}</div>
     <div class="seg by" id="bySeg" data-m="${fireBy}" style="--sw:104px;${pieKind==='fire'?'':'display:none'}"><i class="sind"></i>${bys}</div>
+    </div>
+    <div class="chead"><h3><span id="supKind">${kindTitle()}</span> — <span id="supTitle">${periodLabel()}</span></h3>
+    <div class="seg period" data-m="${chartMode}"><i class="sind"></i>${seg}</div></div>
+    <div id="supBody">${supBody()}</div>
     </div>`;
 }
 async function renSup(i) {
