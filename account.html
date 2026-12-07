@@ -542,7 +542,7 @@ main.enter table tr:nth-child(n+7){animation-delay:.22s}
 /* ===== LIQUID SEGMENTED CONTROL & PIE CHART ===== */
 .chead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}
 .chead h3{margin:0}
-.kindrow{margin-bottom:14px}
+.kindrow{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
 .seg{
   position:relative;display:inline-flex;padding:4px;border-radius:999px;
   background:linear-gradient(180deg,rgba(0,0,0,.26),rgba(255,255,255,.06));
@@ -572,6 +572,8 @@ main.enter table tr:nth-child(n+7){animation-delay:.22s}
 .seg[data-m=weekly] .sind,.seg[data-m=fire] .sind{transform:translateX(var(--sw))}
 .seg[data-m=monthly] .sind{transform:translateX(calc(var(--sw) * 2))}
 .seg[data-m=yearly] .sind{transform:translateX(calc(var(--sw) * 3))}
+.seg[data-m=type] .sind{transform:translateX(0)}
+.seg[data-m=supplier] .sind{transform:translateX(var(--sw))}
 .seg.morph .sind{filter:brightness(1.18)}
 @media(max-width:440px){.seg{--sw:62px}.seg button{font-size:12px}}
 #supBody.swap{animation:bodySwap .42s var(--ease-out) both}
@@ -1560,13 +1562,16 @@ function supMonth() {
 /* Firewood pie data: grouped by firewood type for the selected period */
 function fireMonth() {
     const rows=D.fire.filter(r=>inPeriod(r.d));
-    const names=[...D.ftypes];
+    const bySup=fireBy==='supplier';
+    const fld=bySup?'sup':'type';
+    const none=bySup?'No supplier':'No type';
+    const names=[...(bySup?D.fsup:D.ftypes)];
     rows.forEach(r=>{
-        const t=r.type||'No type';
+        const t=r[fld]||none;
         if(!names.includes(t))names.push(t);
     });
     return names.map((s,i)=>{
-        const L=rows.filter(r=>(r.type||'No type')===s);
+        const L=rows.filter(r=>(r[fld]||none)===s);
         return {s,kg:sum(L,fNet),amt:sum(L,fAmt),c:FCOL[i%FCOL.length]};
     });
 }
@@ -1635,13 +1640,15 @@ const KINDS = [
     ['leaf','🍃 Green leaf'],
     ['fire','🪵 Firewood']
 ];
-const kindTitle = () => pieKind==='fire' ? 'Firewood by type' : 'Green leaf supply';
+const kindTitle = () => pieKind==='fire'
+    ? (fireBy==='supplier' ? 'Firewood by supplier' : 'Firewood by type')
+    : 'Green leaf supply';
 function supBody() {
     const isFire = pieKind==='fire';
     const R = isFire ? fireMonth() : supMonth();
     const S = k => sum(R,x=>x[k]);
     const tk = S('kg');
-    const first = isFire ? 'Type' : 'Supplier';
+    const first = isFire ? (fireBy==='supplier' ? 'Supplier' : 'Type') : 'Supplier';
     const msg = isFire ? 'No firewood in this period.' : 'No green leaf in this period.';
     return `<div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center">
     <div>${pie(R.map(x=>({v:Math.max(0,x.kg),c:x.c,n:x.s})),msg)}</div>
@@ -1659,11 +1666,12 @@ function supBody() {
 function supCard() {
     const seg = MODES.map(([m,lbl])=>`<button type="button" data-m="${m}" class="${m===chartMode?'on':''}" onclick="setChart('${m}')">${lbl}</button>`).join('');
     const kinds = KINDS.map(([k,lbl])=>`<button type="button" data-m="${k}" class="${k===pieKind?'on':''}" onclick="setKind('${k}')">${lbl}</button>`).join('');
+    const bys = [['type','By type'],['supplier','By supplier']].map(([k,lbl])=>`<button type="button" data-m="${k}" class="${k===fireBy?'on':''}" onclick="setBy('${k}')">${lbl}</button>`).join('');
+    class="${k===fireBy?'on':''}" onclick="setBy('${k}')">${lbl}</button>`).join('');
     return `<div class="card" id="supCard" style="${pieKind==='fire'?'--tint:'+FIRE_TINT:''}">
-    <div class="kindrow"><div class="seg kind" data-m="${pieKind}" style="--sw:128px"><i class="sind"></i>${kinds}</div></div>
-    <div class="chead"><h3><span id="supKind">${kindTitle()}</span> — <span id="supTitle">${periodLabel()}</span></h3>
-    <div class="seg period" data-m="${chartMode}"><i class="sind"></i>${seg}</div></div>
-    <div id="supBody">${supBody()}</div>
+    <div class="kindrow">
+    <div class="seg kind" data-m="${pieKind}" style="--sw:128px"><i class="sind"></i>${kinds}</div>
+    <div class="seg by" id="bySeg" data-m="${fireBy}" style="--sw:104px;${pieKind==='fire'?'':'display:none'}"><i class="sind"></i>${bys}</div>
     </div>`;
 }
 async function renSup(i) {
@@ -1739,6 +1747,7 @@ const askText=(title,val='')=>modal({title,val,input:true,ok:'Save'});
 const askConfirm=(msg,ok='Delete',danger=true)=>modal({title:'Please confirm',msg,ok,danger});
 let chartMode='daily';
 let pieKind='leaf';
+let fireBy='type';
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const DAY=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const ymd=x=>[x.getFullYear(),String(x.getMonth()+1).padStart(2,'0'),String(x.getDate()).padStart(2,'0')].join('-');
@@ -1775,6 +1784,17 @@ function setKind(k){
     seg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m===k));
     if(k==='fire') c.style.setProperty('--tint',FIRE_TINT);
     else c.style.removeProperty('--tint');
+    document.getElementById('supKind').textContent=kindTitle();
+    document.getElementById('bySeg').style.display = k==='fire' ? '' : 'none';
+    swapBody();
+}
+
+function setBy(k){
+    fireBy=k;
+    const seg=document.getElementById('bySeg');
+    seg.dataset.m=k;
+    morph(seg);
+    seg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m===k));
     document.getElementById('supKind').textContent=kindTitle();
     swapBody();
 }
