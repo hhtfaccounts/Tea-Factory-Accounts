@@ -115,6 +115,12 @@ app.get("/", (req, res) => {
   res.sendFile(path.join(__dirname, "index.html"));
 });
 
+// Public logo (used by the login page and the accounts page)
+app.get("/icon.png", (req, res) => {
+  res.setHeader("Cache-Control", "public, max-age=86400");
+  res.sendFile(path.join(__dirname, "icon.png"));
+});
+
 // Staff login
 app.post("/api/login", loginLimiter, async (req, res) => {
   try {
