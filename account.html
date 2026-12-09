@@ -4,17 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Harihara Tea Factory</title>
-<meta name="description" content="Tea Factory Accounts web app for tracking green leaf, firewood, workers, bags, tea stock, tea waste, EB readings, service, tools, history, and reports.">
+<meta name="description" content="Tea Factory Accounts web app for tracking green leaf, firewood, workers, bags, tea stock, tea waste, EB readings, service, tools, history, accounts and reports.">
 <meta property="og:title" content="Harihara Tea Factory">
-<meta property="og:description" content="Tea Factory Accounts web app for tracking green leaf, firewood, workers, bags, tea stock, tea waste, EB readings, service, tools, history, and reports.">
+<meta property="og:description" content="Tea Factory Accounts web app for tracking green leaf, firewood, workers, bags, tea stock, tea waste, EB readings, service, tools, history, accounts and reports.">
 <meta property="og:type" content="website">
 <link rel="icon" id="fav" type="image/png" href="/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-@property --tint{syntax:'<color>';inherits:true;initial-value:#6fe08a}
-@property --glint-x{syntax:'<percentage>';inherits:true;initial-value:50%}
 :root{
   color-scheme:dark;
   --tint:#6fe08a;
@@ -39,12 +37,14 @@
   --ease-spring:cubic-bezier(.22,1.28,.36,1);
   --ease-out:cubic-bezier(.16,1,.3,1);
   --ease-liquid:cubic-bezier(.34,1.42,.64,1);
+  --bf-bar:blur(22px) saturate(175%);
+  --bf-card:blur(16px) saturate(165%);
+  --bf-pop:blur(24px) saturate(180%);
   box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px);
   padding-bottom:env(safe-area-inset-bottom,0px);
-  transition:--tint .75s var(--ease-out);
 }
-html{scroll-padding-top:env(safe-area-inset-top,0px);min-height:100%}
+html{scroll-padding-top:env(safe-area-inset-top,0px);min-height:100%;background:#04110b}
 *{box-sizing:border-box}
 body{
   margin:0;
@@ -52,46 +52,46 @@ body{
   color:var(--tx);
   font:15.5px/1.5 var(--font-ui);
   letter-spacing:.005em;
-  background:
-    radial-gradient(ellipse 75% 55% at 12% 6%, color-mix(in srgb, var(--tint) 20%, transparent), transparent 62%),
-    radial-gradient(ellipse 65% 55% at 88% 82%, rgba(56,168,188,.14), transparent 60%),
-    radial-gradient(ellipse 50% 45% at 52% 45%, rgba(224,174,64,.065), transparent 64%),
-    linear-gradient(140deg,#04110b 0%,#082317 48%,#0d2722 100%) fixed;
   position:relative;
   overflow-x:hidden;
   -webkit-font-smoothing:antialiased;
 }
-/* ambient liquid caustics & micro-frosted noise layer */
+.bgbase{
+  position:fixed;inset:0;z-index:-3;pointer-events:none;
+  background:
+    radial-gradient(ellipse 75% 55% at 12% 6%, color-mix(in srgb, var(--tint) 20%, transparent), transparent 62%),
+    radial-gradient(ellipse 65% 55% at 88% 82%, rgba(56,168,188,.14), transparent 60%),
+    radial-gradient(ellipse 50% 45% at 52% 45%, rgba(224,174,64,.065), transparent 64%),
+    linear-gradient(140deg,#04110b 0%,#082317 48%,#0d2722 100%);
+}
 body::before,body::after{
   content:"";
   position:fixed;
   z-index:-2;
   border-radius:50%;
-  filter:blur(86px);
   opacity:.62;
   pointer-events:none;
-  will-change:transform;
 }
 body::before{
-  width:460px;height:460px;
-  background:radial-gradient(circle, color-mix(in srgb, var(--tint) 65%, #1f8a52), transparent 70%);
-  top:-120px;left:-110px;
+  width:600px;height:600px;
+  background:radial-gradient(closest-side, color-mix(in srgb, var(--tint) 65%, #1f8a52), transparent);
+  top:-200px;left:-190px;
   animation:driftA 18s ease-in-out infinite alternate;
 }
 body::after{
-  width:500px;height:500px;
-  background:radial-gradient(circle,#1c7a64,transparent 72%);
-  bottom:-150px;right:-120px;
+  width:640px;height:640px;
+  background:radial-gradient(closest-side,#1c7a64,transparent);
+  bottom:-230px;right:-200px;
   animation:driftB 23s ease-in-out infinite alternate;
 }
 .orb{
   position:fixed;z-index:-2;border-radius:50%;
-  filter:blur(82px);pointer-events:none;will-change:transform;
+  pointer-events:none;
   animation:driftOrb 22s ease-in-out infinite alternate;
 }
-.o1{width:340px;height:340px;background:radial-gradient(circle,var(--tint),transparent 70%);top:34%;left:58%;opacity:.36}
-.o2{width:380px;height:380px;background:radial-gradient(circle,#dfad42,transparent 70%);top:60%;left:-8%;opacity:.22;animation-duration:28s}
-.o3{width:290px;height:290px;background:radial-gradient(circle,#52d4b0,transparent 70%);top:6%;left:40%;opacity:.22;animation-duration:32s}
+.o1{width:460px;height:460px;background:radial-gradient(closest-side,var(--tint),transparent);top:28%;left:50%;opacity:.34}
+.o2{width:500px;height:500px;background:radial-gradient(closest-side,#dfad42,transparent);top:54%;left:-16%;opacity:.2;animation-duration:28s}
+.o3{width:400px;height:400px;background:radial-gradient(closest-side,#52d4b0,transparent);top:0;left:34%;opacity:.2;animation-duration:32s}
 .mesh-veil{
   position:fixed;inset:0;z-index:-1;pointer-events:none;
   background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.032'/%3E%3C/svg%3E");
@@ -108,7 +108,6 @@ body::after{
   box-shadow:inset 0 1px 2px rgba(255,255,255,.45);
   opacity:.24;
   animation:moteFloat linear infinite;
-  will-change:transform;
 }
 @keyframes moteFloat{
   0%{transform:translate3d(0,108vh,0) scale(.75);opacity:0}
@@ -136,8 +135,8 @@ header{
     inset 0 1.5px 0 rgba(255,255,255,.58),
     inset 0 -1px 0 rgba(255,255,255,.1),
     inset 1px 0 0 rgba(255,255,255,.2);
-  -webkit-backdrop-filter:blur(32px) saturate(200%) brightness(1.06);
-  backdrop-filter:blur(32px) saturate(200%) brightness(1.06);
+  -webkit-backdrop-filter:var(--bf-bar);
+  backdrop-filter:var(--bf-bar);
   overflow:hidden;
   animation:headDrop .75s var(--ease-out) both;
 }
@@ -152,7 +151,6 @@ header::after{
   content:"";position:absolute;inset:-4px;border-radius:50%;
   background:conic-gradient(from 0deg,var(--tint),#f4c54f,#96ebaa,var(--tint));
   filter:blur(8px);opacity:.48;pointer-events:none;
-  transition:opacity .35s var(--ease-out);
 }
 .lg::after{
   content:"";position:absolute;inset:0;border-radius:50%;
@@ -166,11 +164,14 @@ header::after{
 .ttl{
   background:linear-gradient(95deg,#f4fff7 0%,#96ebaa 40%,#f4c75c 68%,#96ebaa 100%);
   background-size:220% 100%;
+  background-position:55% 50%;
   -webkit-background-clip:text;background-clip:text;color:transparent;
-  animation:sheen 9s ease-in-out infinite alternate;
+  animation:sheen 2.6s ease-in-out 1 backwards;
+  transition:background-position 1.8s ease-in-out;
   white-space:nowrap;
 }
-@keyframes sheen{0%{background-position:0% 50%}100%{background-position:100% 50%}}
+header:hover .ttl{background-position:5% 50%}
+@keyframes sheen{from{background-position:0% 50%}}
 .live{
   margin-left:auto;display:flex;align-items:center;gap:8px;
   font-size:12px;font-weight:600;padding:7px 14px;border-radius:999px;
@@ -202,8 +203,8 @@ nav{
     0 4px 16px rgba(0,0,0,.35),
     inset 0 1.5px 0 rgba(255,255,255,.55),
     inset 0 -1px 0 rgba(255,255,255,.12);
-  -webkit-backdrop-filter:blur(34px) saturate(210%) brightness(1.08);
-  backdrop-filter:blur(34px) saturate(210%) brightness(1.08);
+  -webkit-backdrop-filter:var(--bf-bar);
+  backdrop-filter:var(--bf-bar);
   scrollbar-width:none;scroll-behavior:smooth;
   animation:navUp .8s var(--ease-spring) .12s both;
 }
@@ -219,14 +220,11 @@ nav .ind{
     inset 0 -1px 0 rgba(255,255,255,.22),
     0 6px 20px color-mix(in srgb, var(--tint) 38%, rgba(0,0,0,.35)),
     0 2px 8px rgba(0,0,0,.28);
-  transition:
-    left .44s var(--ease-liquid),
-    width .44s var(--ease-liquid),
-    transform .28s var(--ease-out);
+  transform:translate3d(var(--x,0px),0,0) scale(var(--sx,1),var(--sy,1));
+  transition:transform .44s var(--ease-liquid),width .44s var(--ease-liquid);
   pointer-events:none;
-  will-change:left,width,transform;
 }
-nav .ind.glide{transform:scaleX(1.13) scaleY(.92)}
+nav .ind.glide{--sx:1.13;--sy:.92}
 nav button{
   position:relative;z-index:1;flex:0 0 auto;min-width:66px;
   display:flex;flex-direction:column;align-items:center;gap:2px;
@@ -254,14 +252,12 @@ main{padding:0 12px 128px;max-width:1000px;margin:auto}
   display:grid;place-items:center;font-size:28px;flex:0 0 auto;
   background:
     linear-gradient(145deg,rgba(255,255,255,.36) 0%,rgba(255,255,255,.06) 55%,rgba(255,255,255,.12) 100%),
-    color-mix(in srgb, var(--tint) 30%, rgba(12,34,24,.55));
+    color-mix(in srgb, var(--tint) 30%, rgba(12,34,24,.7));
   border:1px solid rgba(255,255,255,.42);
   box-shadow:
     inset 0 1.5px 0 rgba(255,255,255,.85),
     inset 0 -1px 0 rgba(255,255,255,.18),
     0 12px 30px color-mix(in srgb, var(--tint) 24%, rgba(0,0,0,.4));
-  -webkit-backdrop-filter:blur(22px) saturate(190%);
-  backdrop-filter:blur(22px) saturate(190%);
   animation:piIn .65s var(--ease-spring) both;
 }
 .pi::after{
@@ -271,7 +267,7 @@ main{padding:0 12px 128px;max-width:1000px;margin:auto}
   animation:glintSweep 1.15s var(--ease-out) .2s both;
   pointer-events:none;
 }
-@keyframes piIn{from{opacity:0;transform:scale(.55) rotate(-14deg);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+@keyframes piIn{from{opacity:0;transform:scale(.55) rotate(-14deg)}to{opacity:1;transform:none}}
 @keyframes glintSweep{from{transform:translateX(-120%)}to{transform:translateX(120%)}}
 .ptitle h2{
   margin:0;font-size:28px;font-weight:700;line-height:1.12;letter-spacing:-.025em;
@@ -288,7 +284,7 @@ main{padding:0 12px 128px;max-width:1000px;margin:auto}
   border-radius:26px;
   background:
     linear-gradient(148deg,rgba(255,255,255,.17) 0%,rgba(255,255,255,.045) 42%,color-mix(in srgb, var(--tint) 7%, rgba(255,255,255,.06)) 100%),
-    rgba(10,30,22,.46);
+    rgba(10,30,22,.5);
   border:1px solid rgba(242,255,247,.22);
   box-shadow:
     0 20px 52px rgba(0,8,4,.36),
@@ -297,34 +293,33 @@ main{padding:0 12px 128px;max-width:1000px;margin:auto}
     inset 1px 0 0 rgba(255,255,255,.22),
     inset 0 -1.5px 0 color-mix(in srgb, var(--tint) 18%, rgba(255,255,255,.06)),
     inset -1px 0 0 rgba(255,255,255,.08);
-  -webkit-backdrop-filter:blur(32px) saturate(195%) brightness(1.05);
-  backdrop-filter:blur(32px) saturate(195%) brightness(1.05);
+  -webkit-backdrop-filter:var(--bf-card);
+  backdrop-filter:var(--bf-card);
   transition:
     transform .32s var(--ease-out),
     box-shadow .32s var(--ease-out),
     border-color .32s var(--ease-out);
 }
 .card{padding:18px;margin-bottom:16px}
-.stat{
-  padding:16px 17px;border-radius:22px;
-  transform-style:preserve-3d;
-  will-change:transform;
-}
+.stat{padding:16px 17px;border-radius:22px}
+.card .stat{-webkit-backdrop-filter:none;backdrop-filter:none;background:
+    linear-gradient(148deg,rgba(255,255,255,.12) 0%,rgba(255,255,255,.03) 50%),rgba(8,26,18,.4)}
 /* cursor-following specular refraction pool */
 .card::before,.stat::before{
-  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  content:"";position:absolute;left:0;top:0;pointer-events:none;border-radius:50%;
+  width:460px;height:460px;margin:-230px 0 0 -230px;
   background:
-    radial-gradient(360px circle at var(--mx,24%) var(--my,0%), color-mix(in srgb, var(--tint) 24%, rgba(255,255,255,.22)), transparent 60%),
-    radial-gradient(150px circle at var(--mx,24%) var(--my,0%), rgba(255,255,255,.16), transparent 55%);
-  opacity:.55;
-  transition:opacity .32s var(--ease-out);
+    radial-gradient(closest-side, rgba(255,255,255,.2), transparent) 50% 50%/36% 36% no-repeat,
+    radial-gradient(closest-side, color-mix(in srgb, var(--tint) 26%, rgba(255,255,255,.14)), transparent);
+  transform:translate3d(var(--mx,140px),var(--my,0px),0);
+  opacity:.5;
+  transition:transform .16s ease-out,opacity .32s var(--ease-out);
 }
-/* curved liquid glass top rim meniscus */
+.stat::before{width:280px;height:280px;margin:-140px 0 0 -140px}
 .card::after,.stat::after{
   content:"";position:absolute;left:7%;right:7%;top:0;height:1.5px;pointer-events:none;
   background:linear-gradient(90deg,transparent,rgba(255,255,255,.78) 28%,var(--tint) 50%,rgba(255,255,255,.78) 72%,transparent);
   opacity:.82;
-  transition:opacity .3s var(--ease-out);
 }
 .card>*,.stat>*{position:relative;z-index:1}
 .card:hover{
@@ -336,7 +331,7 @@ main{padding:0 12px 128px;max-width:1000px;margin:auto}
     inset 1px 0 0 rgba(255,255,255,.28),
     inset 0 -1.5px 0 color-mix(in srgb, var(--tint) 26%, rgba(255,255,255,.08));
 }
-.card:hover::before,.stat:hover::before{opacity:1}
+.card:hover::before,.stat:hover::before{opacity:.95}
 .stat:hover{
   border-color:color-mix(in srgb, var(--tint) 48%, rgba(255,255,255,.35));
   box-shadow:
@@ -355,7 +350,6 @@ main{padding:0 12px 128px;max-width:1000px;margin:auto}
   margin-bottom:4px;
   background:linear-gradient(180deg,#ffffff 12%,var(--tint) 100%);
   -webkit-background-clip:text;background-clip:text;color:transparent;
-  filter:drop-shadow(0 3px 12px color-mix(in srgb, var(--tint) 32%, rgba(0,0,0,.35)));
 }
 .stat span{color:var(--mu);font-size:12.5px;font-weight:500;display:block;line-height:1.35}
 h3{margin:0 0 12px;font-size:16px;font-weight:650;letter-spacing:-.01em}
@@ -375,23 +369,20 @@ input,select,textarea{
   padding:9px 12px;
   border:1px solid rgba(240,255,246,.22);
   border-radius:14px;
-  background:linear-gradient(155deg,rgba(255,255,255,.11),rgba(255,255,255,.025)),rgba(0,14,8,.28);
+  background:linear-gradient(155deg,rgba(255,255,255,.11),rgba(255,255,255,.025)),rgba(0,14,8,.34);
   color:var(--tx);
   font:inherit;font-size:14.5px;
   min-width:112px;outline:0;
   box-shadow:inset 0 1.5px 0 rgba(255,255,255,.16),inset 0 4px 12px rgba(0,0,0,.22);
-  -webkit-backdrop-filter:blur(18px) saturate(175%);
-  backdrop-filter:blur(18px) saturate(175%);
-  transition:border-color .2s var(--ease-out),box-shadow .22s var(--ease-out),background .2s var(--ease-out),transform .18s var(--ease-out);
+  transition:border-color .2s var(--ease-out),box-shadow .22s var(--ease-out),background .2s var(--ease-out);
 }
 input:hover,select:hover,textarea:hover{border-color:rgba(240,255,246,.36)}
 input:focus,select:focus,textarea:focus{
-  background:linear-gradient(155deg,rgba(255,255,255,.15),rgba(255,255,255,.04)),rgba(0,18,10,.22);
+  background:linear-gradient(155deg,rgba(255,255,255,.15),rgba(255,255,255,.04)),rgba(0,18,10,.3);
   border-color:var(--tint);
   box-shadow:
     inset 0 1.5px 0 rgba(255,255,255,.28),
-    0 0 0 3.5px color-mix(in srgb, var(--tint) 24%, transparent),
-    0 8px 24px color-mix(in srgb, var(--tint) 20%, rgba(0,0,0,.25));
+    0 0 0 3.5px color-mix(in srgb, var(--tint) 24%, transparent);
 }
 select option{background:#0e261a;color:#eef7f0}
 input[type=file]{padding:6px 8px}
@@ -481,11 +472,10 @@ table{border-collapse:collapse;width:100%;margin-top:10px;font-variant-numeric:t
 th,td{padding:9px 10px;border-bottom:1px solid rgba(255,255,255,.09);text-align:left;white-space:nowrap}
 th{color:var(--mu);font-size:11.5px;font-weight:600;letter-spacing:.035em;text-transform:uppercase}
 td{font-size:14.5px}
-tbody tr,table tr{transition:background .2s var(--ease-out)}
 table tr:hover td{background:linear-gradient(90deg,color-mix(in srgb, var(--tint) 11%, rgba(255,255,255,.06)),rgba(255,255,255,.03))}
 table tr:last-child td{border-bottom:0}
 .mu{color:var(--mu);font-size:13px}
-textarea{width:100%;min-height:90px}
+textarea{width:100%}
 #dbStatus{font-size:13px;color:var(--mu);margin-top:8px}
 /* history form & grouped breakdown columns */
 .hgrp{
@@ -507,30 +497,47 @@ textarea{width:100%;min-height:90px}
 }
 .bd-col-start{border-left:1px solid rgba(255,255,255,.14)}
 .bd-col-end{border-right:1px solid rgba(255,255,255,.14)}
-/* ===== PRO PAGE CHOREOGRAPHY (BLUR-LIFT + STAGGER) ===== */
+/* ===== ACCOUNTS ===== */
+.full{flex:1 1 100%}
+.money{font-family:var(--font-num);font-weight:600;font-variant-numeric:tabular-nums}
+.money.cr{color:#7ee8a0}
+.money.dr{color:#ff9d92}
+.amt-hint{margin:8px 2px 4px;font-size:12px;color:var(--mu);min-height:17px}
+.reason-cell{white-space:pre-wrap;word-break:break-word;min-width:220px;max-width:440px;line-height:1.45}
+/* reason box: compact when empty/unfocused, roomy on focus, grows with what you type */
+.reason-ta{
+  display:block;height:46px;min-height:46px;max-height:62vh;
+  resize:none;overflow:hidden;line-height:1.55;padding:11px 14px;
+  transition:height .28s var(--ease-out),border-color .2s var(--ease-out),box-shadow .22s var(--ease-out),background .2s var(--ease-out);
+}
+.daterow{display:flex;flex-wrap:nowrap;gap:8px}
+.daterow label{flex:1;min-width:0}
+.daterow input{min-width:0;width:100%}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+/* ===== PAGE CHOREOGRAPHY ===== */
 main.enter .ptitle{animation:titleIn .55s var(--ease-out) both}
-@keyframes titleIn{from{opacity:0;transform:translate3d(0,14px,0);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
-main.enter>*{animation:rise .58s var(--ease-out) both}
+@keyframes titleIn{from{opacity:0;transform:translate3d(0,14px,0)}to{opacity:1;transform:none}}
+main.enter>*{animation:rise .55s var(--ease-out) both}
 main.enter>*:nth-child(2){animation-delay:.05s}
 main.enter>*:nth-child(3){animation-delay:.1s}
 main.enter>*:nth-child(4){animation-delay:.15s}
 main.enter>*:nth-child(5){animation-delay:.2s}
 main.enter>*:nth-child(n+6){animation-delay:.25s}
 @keyframes rise{
-  from{opacity:0;transform:translate3d(0,24px,0) scale(.978);filter:blur(7px)}
-  to{opacity:1;transform:none;filter:none}
+  from{opacity:0;transform:translate3d(0,22px,0) scale(.982)}
+  to{opacity:1;transform:none}
 }
-main.enter .stat{animation:statPop .56s var(--ease-spring) both}
+main.enter .stat{animation:statPop .5s var(--ease-spring) both}
 main.enter .stat:nth-child(2){animation-delay:.055s}
 main.enter .stat:nth-child(3){animation-delay:.11s}
 main.enter .stat:nth-child(4){animation-delay:.165s}
 main.enter .stat:nth-child(5){animation-delay:.22s}
 main.enter .stat:nth-child(n+6){animation-delay:.275s}
 @keyframes statPop{
-  from{opacity:0;transform:translate3d(0,18px,0) scale(.9);filter:blur(5px)}
-  to{opacity:1;transform:none;filter:none}
+  from{opacity:0;transform:translate3d(0,16px,0) scale(.92)}
+  to{opacity:1;transform:none}
 }
-main.enter table tr{animation:rowIn .42s var(--ease-out) both}
+main.enter table tr{animation:rowIn .4s var(--ease-out) both}
 main.enter table tr:nth-child(1){animation-delay:.04s}
 main.enter table tr:nth-child(2){animation-delay:.07s}
 main.enter table tr:nth-child(3){animation-delay:.1s}
@@ -565,7 +572,6 @@ main.enter table tr:nth-child(n+7){animation-delay:.22s}
     inset 0 1.5px 0 rgba(255,255,255,.8),
     0 5px 16px color-mix(in srgb, var(--tint) 42%, rgba(0,0,0,.3));
   transition:transform .44s var(--ease-liquid);
-  will-change:transform;
 }
 .seg[data-m=daily] .sind{transform:translateX(0)}
 .seg[data-m=weekly] .sind{transform:translateX(var(--sw))}
@@ -573,16 +579,15 @@ main.enter table tr:nth-child(n+7){animation-delay:.22s}
 .seg[data-m=yearly] .sind{transform:translateX(calc(var(--sw) * 3))}
 .seg.morph .sind{filter:brightness(1.18)}
 @media(max-width:440px){.seg{--sw:62px}.seg button{font-size:12px}}
-#supBody.swap{animation:bodySwap .42s var(--ease-out) both}
-@keyframes bodySwap{from{opacity:0;transform:translate3d(0,10px,0) scale(.985);filter:blur(5px)}to{opacity:1;transform:none;filter:none}}
-/* liquid glass donut pie */
-.pie{position:relative;display:inline-block;filter:drop-shadow(0 16px 32px rgba(0,0,0,.5));-webkit-user-select:none;user-select:none}
+#supBody.swap{animation:bodySwap .4s var(--ease-out) both}
+@keyframes bodySwap{from{opacity:0;transform:translate3d(0,10px,0) scale(.985)}to{opacity:1;transform:none}}
+.pie{position:relative;display:inline-block;-webkit-user-select:none;user-select:none}
 .pie::before{
-  content:"";position:absolute;inset:8%;border-radius:50%;
-  background:radial-gradient(circle,color-mix(in srgb, var(--tint) 38%, transparent),transparent 70%);
-  filter:blur(24px);z-index:-1;
+  content:"";position:absolute;inset:-6%;border-radius:50%;
+  background:radial-gradient(closest-side,color-mix(in srgb, var(--tint) 38%, transparent),transparent);
+  z-index:-1;
 }
-.pie svg{overflow:visible;animation:sweep .85s var(--ease-out) both}
+.pie svg{overflow:visible;animation:sweep .85s var(--ease-out) both;filter:drop-shadow(0 10px 16px rgba(0,0,0,.42))}
 @keyframes sweep{from{opacity:0;transform:rotate(-55deg) scale(.76)}to{opacity:1;transform:none}}
 .ps{
   cursor:pointer;transform-origin:100px 100px;
@@ -591,12 +596,12 @@ main.enter table tr:nth-child(n+7){animation-delay:.22s}
 }
 .ps.hot,.ps:hover{
   transform:scale(1.07);
-  filter:brightness(1.26) drop-shadow(0 0 12px rgba(255,255,255,.45));
+  filter:brightness(1.26) drop-shadow(0 0 8px rgba(255,255,255,.45));
   fill-opacity:.96;
 }
 @keyframes pin{from{opacity:0;transform:scale(.68) rotate(-28deg)}to{opacity:1;transform:none}}
-#pc1{font-family:var(--font-num);font-variant-numeric:tabular-nums;transition:transform .25s var(--ease-spring)}
-/* ===== FLOATING GLASS TOAST & SPRING MODAL ===== */
+#pc1{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+/* ===== TOAST & MODAL ===== */
 #toast{
   position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top,0px));
   transform:translate3d(-50%,-48px,0) scale(.92);
@@ -604,13 +609,13 @@ main.enter table tr:nth-child(n+7){animation-delay:.22s}
   padding:13px 22px;border-radius:24px;
   background:
     linear-gradient(150deg,rgba(255,255,255,.22),rgba(255,255,255,.05)),
-    rgba(12,34,24,.74);
+    rgba(12,34,24,.78);
   border:1px solid rgba(255,255,255,.34);
   box-shadow:
     0 20px 50px rgba(0,0,0,.55),
     inset 0 1.5px 0 rgba(255,255,255,.6);
-  -webkit-backdrop-filter:blur(30px) saturate(200%);
-  backdrop-filter:blur(30px) saturate(200%);
+  -webkit-backdrop-filter:var(--bf-pop);
+  backdrop-filter:var(--bf-pop);
   transition:transform .46s var(--ease-spring),opacity .32s var(--ease-out);
   z-index:100;pointer-events:none;text-align:center;font-size:14px;font-weight:500;
 }
@@ -620,23 +625,23 @@ dialog{
   width:min(410px,92vw);
   background:
     linear-gradient(155deg,rgba(255,255,255,.2),rgba(255,255,255,.045)),
-    rgba(12,34,24,.78);
+    rgba(12,34,24,.82);
   color:var(--tx);
   box-shadow:
     0 30px 80px rgba(0,0,0,.64),
     inset 0 1.5px 0 rgba(255,255,255,.58),
     inset 0 -1px 0 rgba(255,255,255,.12);
-  -webkit-backdrop-filter:blur(36px) saturate(210%);
-  backdrop-filter:blur(36px) saturate(210%);
+  -webkit-backdrop-filter:var(--bf-pop);
+  backdrop-filter:var(--bf-pop);
 }
 dialog::backdrop{
-  background:rgba(2,10,6,.62);
-  -webkit-backdrop-filter:blur(8px);
-  backdrop-filter:blur(8px);
+  background:rgba(2,10,6,.66);
+  -webkit-backdrop-filter:blur(4px);
+  backdrop-filter:blur(4px);
   animation:fadein .25s var(--ease-out) both;
 }
 dialog[open]{animation:dpop .36s var(--ease-spring) both}
-@keyframes dpop{from{opacity:0;transform:scale(.88) translate3d(0,14px,0);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+@keyframes dpop{from{opacity:0;transform:scale(.88) translate3d(0,14px,0)}to{opacity:1;transform:none}}
 @keyframes fadein{from{opacity:0}to{opacity:1}}
 dialog form{display:block;padding:24px}
 dialog h3{font-size:19px;margin:0 0 8px}
@@ -655,15 +660,54 @@ dialog input{width:100%;margin:4px 0 16px;display:block}
     background:rgba(14,38,26,.96);
   }
 }
+/* ===== PRINTABLE ACCOUNTS REPORT ===== */
+#printSheet{display:none}
+.pr-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;border-bottom:2.5px solid #1f6b3a;padding-bottom:10px;margin-bottom:14px}
+.pr-brand{display:flex;align-items:center;gap:12px}
+.pr-brand img{width:50px;height:50px;border-radius:50%;object-fit:cover}
+.pr-brand h1{margin:0;font-size:22px;line-height:1.15;color:#1f6b3a;font-weight:700}
+.pr-brand p{margin:3px 0 0;font-size:12px;color:#555;letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+.pr-meta{text-align:right;font-size:12px;color:#333;line-height:1.6}
+.pr-sum{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px}
+.pr-sum div{border:1px solid #c9d6ce;border-radius:8px;padding:8px 10px;background:#f1f6f3}
+.pr-sum small{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:#4b5a52;font-weight:600}
+.pr-sum b{display:block;margin-top:2px;font-size:15px;color:#111;font-variant-numeric:tabular-nums}
+.pr-table{width:100%;border-collapse:collapse;margin:0;font-size:11.5px}
+.pr-table th{background:#1f6b3a;color:#fff;text-align:left;padding:7px 8px;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;border:0;white-space:nowrap}
+.pr-table th.num,.pr-table td.num{text-align:right}
+.pr-table td{padding:6px 8px;border-bottom:1px solid #d9e0db;vertical-align:top;font-size:11.5px;white-space:normal;color:#111}
+.pr-table td.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.pr-table td.pd{white-space:pre-wrap;word-break:break-word;max-width:300px}
+.pr-table tr{page-break-inside:avoid;break-inside:avoid}
+.pr-table thead{display:table-header-group}
+.pr-table tfoot{display:table-row-group}
+.pr-table tfoot td{font-weight:700;border-top:2px solid #1f6b3a;border-bottom:0;background:#eaf2ed}
+.pr-table .pr-open td{background:#f6f8f7;font-style:italic;color:#333}
+.pr-table .pr-empty{text-align:center;color:#666;padding:18px}
+.pr-cr{color:#17692f}.pr-dr{color:#a3261c}
+.pr-sign{display:flex;justify-content:space-between;gap:30px;margin-top:56px;page-break-inside:avoid}
+.pr-sign span{flex:1;border-top:1px solid #444;padding-top:5px;text-align:center;font-size:11px;color:#333}
+.pr-foot{margin-top:18px;font-size:10px;color:#777;text-align:center}
+@media print{
+  @page{margin:14mm}
+  :root{color-scheme:light;padding:0!important}
+  html,body{background:#fff!important;color:#111!important;min-height:0!important;overflow:visible!important}
+  body::before,body::after{display:none!important}
+  body>*:not(#printSheet){display:none!important}
+  #printSheet{display:block!important;font:12px/1.45 var(--font-ui);color:#111}
+  #printSheet *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
 <body>
+<div class="bgbase"></div>
 <div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div><div class="mesh-veil"></div>
 <header><span class="lg"><img src="/icon.png" alt="Harihara Tea Factory logo" onerror="this.style.visibility='hidden'"></span><span class="ttl">Harihara Tea Factory</span><span class="live wait" id="live" title="Connecting"><i></i><b>Connecting</b></span></header>
 <nav id="nav"></nav>
 <main id="app"></main>
 <div id="toast" role="status"></div>
+<div id="printSheet" aria-hidden="true"></div>
 <dialog id="dlg"><form method="dialog"><h3></h3><p></p><input autocomplete="off"><div class="dact"><button type="button" class="gh cancel">Cancel</button><button type="submit" class="ok p">OK</button></div></form></dialog>
 <script>
 /* =========================================================
@@ -675,6 +719,8 @@ let dbSaving = false;
 let dbDirty = false;
 let saveTimer = null;
 let currentSavePromise = null;
+const root = document.documentElement;
+const baseTitle = document.title;
 const dbStatus = message => {
     const el = document.getElementById('dbStatus');
     if (el) el.textContent = message;
@@ -709,6 +755,8 @@ const defaultData = () => ({
     tools:[],
     notes:[],
     rem:[],
+    cr:[],      // accounts: credits  {d, amt}
+    dr:[],      // accounts: debits   {d, amt, reason}
     oldStock:0
 });
 function normaliseData(data) {
@@ -836,7 +884,7 @@ async function manualSave() {
     }
 }
 /* =========================================================
-   ORIGINAL APP DATA AND CALCULATIONS
+   APP DATA AND CALCULATIONS
    ========================================================= */
 const T = () => {
     const d = new Date();
@@ -850,11 +898,16 @@ const SD = () => D.selDate || T();
 const dm = d => d && d.length >= 10
     ? d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(2,4)
     : (d || '');
+const dmy = d => d && d.length >= 10
+    ? d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4)
+    : (d || '');
 const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 let D = defaultData();
 const n = v => parseFloat(v) || 0;
 const f = (v,d=2) =>
     (Math.round(v*10**d)/10**d).toLocaleString('en-IN',{maximumFractionDigits:d});
+const m2 = v =>
+    (Math.round(v*100)/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
 const hrs = r => {
     if (!r.start || !r.end) return 0;
     let a = r.start.split(':');
@@ -864,8 +917,10 @@ const hrs = r => {
     return Math.max(0, h - n(r.brk));
 };
 const WORKER_RATE = 45;
+const MAXAMT = 1000000;          // cap for every credit / debit entry (₹10,00,000)
 const BAGS = ['HD Premium','Harihara Tea'];
 const sum = (a,fn) => a.reduce((s,r)=>s+fn(r),0);
+const prefersReducedMotion = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const sec = {
 leaf:{
     t:'Green leaf',k:'leaf',
@@ -997,20 +1052,21 @@ function setEntryDate(k,i,value) {
     go(cur);
 }
 function table(s,rows) {
-    rows = rows || D[s.k];
     const idx = D[s.k];
-    return `<div class="tw"><table>
-    <tr>${s.F.map(x=>`<th>${x[1]}</th>`).join('')}${s.C.map(c=>`<th>${c[0]}</th>`).join('')}<th></th></tr>`+
-    rows.slice().reverse().map(r=>{
-        const i = idx.indexOf(r);
-        return `<tr>${s.F.map(x=>{
+    rows = rows || idx;
+    let out = '';
+    for (let j = rows.length-1; j >= 0; j--) {
+        const r = rows[j];
+        const i = rows === idx ? j : idx.indexOf(r);
+        out += `<tr>${s.F.map(x=>{
             if (x[2] === 'date' && s.k === 'leaf') {
                 return `<td><input class="date-edit" type="date" aria-label="Change green leaf entry date" value="${esc(r[x[0]] || '')}" onchange="setEntryDate('${s.k}',${i},this.value)"></td>`;
             }
             return `<td>${x[2]==='date'?dm(r[x[0]]):esc(r[x[0]]??'')}</td>`;
         }).join('')}${s.C.map(c=>`<td>${c[1](r)}</td>`).join('')}<td><button class="del" onclick="del('${s.k}',${i})">Delete</button></td></tr>`;
-    }).join('')+
-    `</table></div>`;
+    }
+    return `<div class="tw"><table>
+    <tr>${s.F.map(x=>`<th>${x[1]}</th>`).join('')}${s.C.map(c=>`<th>${c[0]}</th>`).join('')}<th></th></tr>${out}</table></div>`;
 }
 function block(k,extra,pre) {
     const s = sec[k];
@@ -1030,13 +1086,14 @@ function bagStock(t) {
     return sum(D.bags.filter(r=>r.type===t),r=>n(r.rec)-n(r.used));
 }
 /* =========================================================
-   HISTORY PAGE (formerly Note)
+   HISTORY PAGE
    ========================================================= */
 function historyBlock() {
     const idx = D.notes;
-    const rows = idx.slice().reverse().map(r => {
-        const i = idx.indexOf(r);
-        return `<tr>
+    let rows = '';
+    for (let i = idx.length-1; i >= 0; i--) {
+        const r = idx[i];
+        rows += `<tr>
             <td>${dm(r.d)}</td>
             <td>${esc(r.start || '')}</td>
             <td>${esc(r.end || '')}</td>
@@ -1048,7 +1105,7 @@ function historyBlock() {
             <td class="wrap-cell">${esc(r.hist || '')}</td>
             <td><button class="del" onclick="del('notes',${i})">Delete</button></td>
         </tr>`;
-    }).join('');
+    }
     return `<div class="card">
         <h3>Daily history</h3>
         <form onsubmit="add(event,'notes')">
@@ -1089,6 +1146,255 @@ function historyBlock() {
     </div>`;
 }
 /* =========================================================
+   ACCOUNTS (credit / debit / printable report)
+   ========================================================= */
+const accBalance = () => sum(D.cr,r=>n(r.amt)) - sum(D.dr,r=>n(r.amt));
+const accRange = () => rg('acc');
+function capAmt(el,hid) {
+    let v = el.value;
+    if (v.includes('-')) v = v.replace(/-/g,'');
+    const dot = v.indexOf('.');
+    if (dot >= 0 && v.length-dot-1 > 2) v = v.slice(0,dot+3);
+    let x = parseFloat(v);
+    if (x > MAXAMT) {
+        v = String(MAXAMT);
+        x = MAXAMT;
+        notify('Maximum allowed per entry is ₹10,00,000');
+    }
+    if (v !== el.value) el.value = v;
+    const h = document.getElementById(hid);
+    if (h) h.textContent = x > 0
+        ? '₹ ' + m2(x) + (x === MAXAMT ? ' (maximum)' : '')
+        : 'Maximum per entry: ₹10,00,000';
+}
+function readAmt(id) {
+    const el = document.getElementById(id);
+    const v = Math.round(n(el.value)*100)/100;
+    if (!(v > 0)) { notify('Please enter an amount greater than zero.'); el.focus(); return null; }
+    if (v > MAXAMT) { notify('Maximum allowed per entry is ₹10,00,000'); el.focus(); return null; }
+    return v;
+}
+function addCredit(e) {
+    e.preventDefault();
+    const d = document.getElementById('ac_d').value;
+    if (!d) return notify('Please choose a date.');
+    const amt = readAmt('ac_amt');
+    if (amt === null) return;
+    D.cr.push({d,amt});
+    save();
+    go(cur);
+    notify('Credit of ₹' + f(amt) + ' added.');
+}
+async function addDebit(e) {
+    e.preventDefault();
+    const d = document.getElementById('ad_d').value;
+    if (!d) return notify('Please choose a date.');
+    const amt = readAmt('ad_amt');
+    if (amt === null) return;
+    const ta = document.getElementById('ad_reason');
+    const reason = ta.value.trim();
+    if (!reason) { notify('Please write the reason for this debit.'); ta.focus(); return; }
+    const bal = accBalance();
+    if (amt > bal && !(await askConfirm(
+        'This debit (₹' + f(amt) + ') is more than the available balance (₹' + f(bal) + '). Add it anyway?',
+        'Add anyway', false))) return;
+    D.dr.push({d,amt,reason});
+    save();
+    go(cur);
+    notify('Debit of ₹' + f(amt) + ' added.');
+}
+function accTable(k) {
+    const arr = D[k], isDr = k === 'dr';
+    if (!arr.length) return `<p class="mu">No ${isDr?'debits':'credits'} yet.</p>`;
+    let out = '';
+    for (let i = arr.length-1; i >= 0; i--) {
+        const r = arr[i];
+        out += `<tr><td>${dm(r.d)}</td><td class="money ${isDr?'dr':'cr'}">₹${f(n(r.amt))}</td>${isDr?`<td class="reason-cell">${esc(r.reason)}</td>`:''}<td><button class="del" onclick="del('${k}',${i})">Delete</button></td></tr>`;
+    }
+    return `<div class="tw"><table><tr><th>Date</th><th>${isDr?'Debit':'Credit'} ₹</th>${isDr?'<th>Reason</th>':''}<th></th></tr>${out}</table></div>`;
+}
+function creditCard() {
+    return `<div class="card">
+    <div class="chead"><h3>Credit — money in</h3><span class="mu">Total <b class="money cr">₹${f(sum(D.cr,r=>n(r.amt)))}</b></span></div>
+    <form onsubmit="addCredit(event)" novalidate>
+        <label>Date<input id="ac_d" type="date" value="${esc(SD())}"></label>
+        <label>Amount ₹<input id="ac_amt" type="number" inputmode="decimal" step="0.01" min="0.01" max="${MAXAMT}" placeholder="0.00"
+            oninput="capAmt(this,'ac_hint')" onkeydown="if(['e','E','+','-'].includes(event.key))event.preventDefault()"></label>
+        <button class="p">Add credit</button>
+    </form>
+    <p class="amt-hint" id="ac_hint">Maximum per entry: ₹10,00,000</p>
+    ${accTable('cr')}
+    </div>`;
+}
+function debitCard() {
+    return `<div class="card">
+    <div class="chead"><h3>Debit — money out</h3><span class="mu">Total <b class="money dr">₹${f(sum(D.dr,r=>n(r.amt)))}</b></span></div>
+    <form onsubmit="addDebit(event)" novalidate>
+        <label>Date<input id="ad_d" type="date" value="${esc(SD())}"></label>
+        <label>Amount ₹<input id="ad_amt" type="number" inputmode="decimal" step="0.01" min="0.01" max="${MAXAMT}" placeholder="0.00"
+            oninput="capAmt(this,'ad_hint')" onkeydown="if(['e','E','+','-'].includes(event.key))event.preventDefault()"></label>
+        <label class="full">Reason
+            <textarea id="ad_reason" class="reason-ta" rows="1" placeholder="Why was this money spent? Write the full details here…"
+                oninput="growTa(this)" onfocus="growTa(this)" onblur="growTa(this)"></textarea>
+        </label>
+        <button class="p">Add debit</button>
+    </form>
+    <p class="amt-hint" id="ad_hint">Maximum per entry: ₹10,00,000</p>
+    ${accTable('dr')}
+    </div>`;
+}
+/* auto-sizing reason box: compact when empty, roomy when focused, grows with the text */
+function growTa(el) {
+    const foc = document.activeElement === el;
+    const has = el.value.length > 0;
+    const maxH = Math.max(220, Math.round(innerHeight*.62));
+    const old = el.offsetHeight;
+    el.style.transition = 'none';
+    el.style.height = '0px';
+    const content = el.scrollHeight + (el.offsetHeight - el.clientHeight);
+    let h = foc ? Math.max(content,132) : has ? Math.max(content,72) : 46;
+    el.style.overflowY = h > maxH ? 'auto' : 'hidden';
+    h = Math.min(h,maxH);
+    el.style.height = old + 'px';
+    void el.offsetHeight;
+    el.style.transition = '';
+    el.style.height = h + 'px';
+}
+function initTextareas() {
+    document.querySelectorAll('.reason-ta').forEach(growTa);
+}
+function accTx() {
+    const out = [];
+    D.cr.forEach((r,i)=>out.push({d:r.d||'',t:'cr',amt:n(r.amt),reason:'',i}));
+    D.dr.forEach((r,i)=>out.push({d:r.d||'',t:'dr',amt:n(r.amt),reason:r.reason||'',i}));
+    out.sort((x,y)=> x.d<y.d ? -1 : x.d>y.d ? 1 : x.t===y.t ? x.i-y.i : (x.t==='cr' ? -1 : 1));
+    return out;
+}
+function accSummary(a,b) {
+    let open = 0, cr = 0, dr = 0, cnt = 0;
+    for (const x of accTx()) {
+        const v = x.t==='cr' ? x.amt : -x.amt;
+        if (x.d < a) open += v;
+        else if (x.d <= b) { cnt++; if (x.t==='cr') cr += x.amt; else dr += x.amt; }
+    }
+    return {open,cr,dr,cnt,close:open+cr-dr};
+}
+function accSumHtml(a,b) {
+    if (!a || !b) return '<p class="mu">Choose both dates.</p>';
+    if (a > b) return '<p class="mu" style="color:#ffb8b0">Start date must be on or before the end date.</p>';
+    const s = accSummary(a,b);
+    return stat('Opening balance ₹',f(s.open)) + stat('Credit in period ₹',f(s.cr)) +
+           stat('Debit in period ₹',f(s.dr)) + stat('Closing balance ₹',f(s.close)) +
+           stat('Transactions',s.cnt);
+}
+function accSumRender() {
+    const el = document.getElementById('accRepSum');
+    if (!el) return;
+    const [a,b] = accRange();
+    el.innerHTML = accSumHtml(a,b);
+}
+function accDate(i,v) {
+    const r = accRange().slice();
+    r[i] = v;
+    RR.acc = r;
+    accSumRender();
+}
+function accPreset(kind) {
+    const sd = SD();
+    let y = +sd.slice(0,4), m = +sd.slice(5,7), a, b;
+    if (kind === 'all') {
+        const ds = [...D.cr,...D.dr].map(r=>r.d).filter(Boolean).sort();
+        a = ds[0] || sd;
+        b = ds[ds.length-1] || sd;
+        if (sd > b) b = sd;
+    } else {
+        if (kind === 'last') { m--; if (m < 1) { m = 12; y--; } }
+        const last = new Date(y,m,0).getDate();
+        const mm = String(m).padStart(2,'0');
+        a = y+'-'+mm+'-01';
+        b = y+'-'+mm+'-'+String(last).padStart(2,'0');
+    }
+    RR.acc = [a,b];
+    const ia = document.getElementById('acc_a'), ib = document.getElementById('acc_b');
+    if (ia) ia.value = a;
+    if (ib) ib.value = b;
+    accSumRender();
+}
+function reportCard() {
+    const [a,b] = accRange();
+    return `<div class="card">
+    <h3>Accounts report</h3>
+    <p class="mu">Choose the start and end date, then print it or save it as a PDF. In the print window pick your printer, or choose “Save as PDF”.</p>
+    <div class="daterow">
+        <label>Start date<input id="acc_a" type="date" value="${esc(a)}" onchange="accDate(0,this.value)"></label>
+        <label>End date<input id="acc_b" type="date" value="${esc(b)}" onchange="accDate(1,this.value)"></label>
+    </div>
+    <div class="chips">
+        <button type="button" class="gh sm" onclick="accPreset('this')">This month</button>
+        <button type="button" class="gh sm" onclick="accPreset('last')">Last month</button>
+        <button type="button" class="gh sm" onclick="accPreset('all')">All time</button>
+    </div>
+    <div class="grid" id="accRepSum" style="margin-top:14px">${accSumHtml(a,b)}</div>
+    <button type="button" class="p" onclick="accPrint()">🖨️ Print / Save as PDF</button>
+    </div>`;
+}
+function accPrint() {
+    const [a,b] = accRange();
+    if (!a || !b) return notify('Please choose both the start and end dates.');
+    if (a > b) return notify('Start date must be on or before the end date.');
+    const tx = accTx();
+    let bal = 0;
+    tx.forEach(x => { if (x.d < a) bal += x.t==='cr' ? x.amt : -x.amt; });
+    const open = bal;
+    let cr = 0, dr = 0, cnt = 0;
+    const rows = [];
+    tx.forEach(x => {
+        if (x.d < a || x.d > b) return;
+        cnt++;
+        if (x.t === 'cr') { bal += x.amt; cr += x.amt; } else { bal -= x.amt; dr += x.amt; }
+        rows.push(`<tr>
+            <td class="num">${dmy(x.d)}</td>
+            <td>${x.t==='cr'?'Credit':'Debit'}</td>
+            <td class="pd">${x.t==='cr'?'Money added':(esc(x.reason)||'—')}</td>
+            <td class="num pr-cr">${x.t==='cr'?m2(x.amt):''}</td>
+            <td class="num pr-dr">${x.t==='dr'?m2(x.amt):''}</td>
+            <td class="num">${m2(bal)}</td></tr>`);
+    });
+    const close = open + cr - dr;
+    const gen = new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+    document.getElementById('printSheet').innerHTML = `
+    <div class="pr-head">
+        <div class="pr-brand">
+            <img src="/icon.png" alt="" onerror="this.style.display='none'">
+            <div><h1>Harihara Tea Factory</h1><p>Accounts statement</p></div>
+        </div>
+        <div class="pr-meta">Period: <b>${dmy(a)} – ${dmy(b)}</b><br>Generated: ${esc(gen)}</div>
+    </div>
+    <div class="pr-sum">
+        <div><small>Opening balance</small><b>₹ ${m2(open)}</b></div>
+        <div><small>Total credit</small><b class="pr-cr">₹ ${m2(cr)}</b></div>
+        <div><small>Total debit</small><b class="pr-dr">₹ ${m2(dr)}</b></div>
+        <div><small>Closing balance</small><b>₹ ${m2(close)}</b></div>
+    </div>
+    <table class="pr-table">
+        <thead><tr><th>Date</th><th>Type</th><th>Reason / particulars</th><th class="num">Credit ₹</th><th class="num">Debit ₹</th><th class="num">Balance ₹</th></tr></thead>
+        <tbody>
+            <tr class="pr-open"><td class="num">${dmy(a)}</td><td></td><td>Opening balance</td><td></td><td></td><td class="num">${m2(open)}</td></tr>
+            ${rows.length ? rows.join('') : '<tr><td colspan="6" class="pr-empty">No transactions in this period.</td></tr>'}
+        </tbody>
+        <tfoot><tr><td colspan="3">Totals (${cnt} transaction${cnt===1?'':'s'})</td><td class="num">${m2(cr)}</td><td class="num">${m2(dr)}</td><td class="num">${m2(close)}</td></tr></tfoot>
+    </table>
+    <div class="pr-sign"><span>Prepared by</span><span>Checked by</span><span>Authorised signatory</span></div>
+    <div class="pr-foot">All amounts are in Indian Rupees (₹).</div>`;
+    document.title = 'Accounts Report ' + a + ' to ' + b;
+    setTimeout(() => window.print(), 90);
+}
+window.addEventListener('afterprint',() => {
+    const s = document.getElementById('printSheet');
+    if (s) s.innerHTML = '';
+    document.title = baseTitle;
+});
+/* =========================================================
    APP PAGES
    ========================================================= */
 const pages = {
@@ -1107,6 +1413,7 @@ Home() {
         ${stat('Firewood needed (kg)',f(l/4))}
         ${stat('Workers today',new Set(D.work.filter(r=>r.d===SD()).map(r=>r.name)).size)}
         ${stat('Available tea stock (kg)',f(teaStock()))}
+        ${stat('Accounts balance ₹',f(accBalance()))}
         ${BAGS.map(b=>stat(b+' bags',f(bagStock(b),0))).join('')}
     </div>
     <div class="card">
@@ -1192,6 +1499,12 @@ Service() {
 History() {
     return historyBlock();
 },
+Accounts() {
+    const tc = sum(D.cr,r=>n(r.amt));
+    const tdb = sum(D.dr,r=>n(r.amt));
+    return `<div class="grid">${stat('Total credit ₹',f(tc))}${stat('Total debit ₹',f(tdb))}${stat('Balance ₹',f(tc-tdb))}</div>`
+        + creditCard() + debitCard() + reportCard();
+},
 Report() {
     const I = (a,b) => r => r.d>=a&&r.d<=b;
     return rbox('leaf','Green leaf',(a,b)=>{
@@ -1230,12 +1543,26 @@ const SH = {
     svc:'Service',
     tools:'MC Tool',
     notes:'History',
-    sp:'Supplier paid'
+    sp:'Supplier paid',
+    cr:'Credit',
+    dr:'Debit'
 };
 sec.sp = {
     t:'Payments to suppliers',
     k:'sp',
     F:[['d','Date','date'],['sup','Supplier','sel'],['amt','Paid ₹','number']],
+    C:[]
+};
+sec.cr = {
+    t:'Credit',
+    k:'cr',
+    F:[['d','Date','date'],['amt','Credit ₹','number']],
+    C:[]
+};
+sec.dr = {
+    t:'Debit',
+    k:'dr',
+    F:[['d','Date','date'],['amt','Debit ₹','number'],['reason','Reason','text']],
     C:[]
 };
 const COL = ['#2f6b3a','#e0a030','#3b7dd8','#c0504d','#8e5bb5','#2aa198','#d2691e','#7f8c8d'];
@@ -1472,10 +1799,12 @@ function ftypeTable() {
     </table></div></div>`;
 }
 function fdaily() {
-    const ds=[...new Set(D.fire.map(r=>r.d))].sort().reverse();
+    const m={};
+    D.fire.forEach(r=>{m[r.d]=(m[r.d]||0)+fNet(r)});
+    const ds=Object.keys(m).sort().reverse();
     return `<div class="card"><h3>Daily firewood net total (kg)</h3><div class="tw"><table>
     <tr><th>Date</th><th>Net (kg)</th></tr>
-    ${ds.map(d=>`<tr><td>${d.slice(8,10)}/${d.slice(5,7)}/${d.slice(2,4)}</td><td><b>${f(sum(D.fire.filter(r=>r.d===d),fNet))}</b></td></tr>`).join('')}
+    ${ds.map(d=>`<tr><td>${d.slice(8,10)}/${d.slice(5,7)}/${d.slice(2,4)}</td><td><b>${f(m[d])}</b></td></tr>`).join('')}
     </table></div></div>`;
 }
 function wkTable() {
@@ -1517,10 +1846,12 @@ function supTable() {
     </table></div></div>`;
 }
 function dailyTable() {
-    const ds=[...new Set(D.leaf.map(r=>r.d))].sort().reverse();
+    const m={};
+    D.leaf.forEach(r=>{m[r.d]=(m[r.d]||0)+n(r.kg)});
+    const ds=Object.keys(m).sort().reverse();
     return `<div class="card"><h3>Daily green leaf total (kg)</h3><div class="tw"><table>
     <tr><th>Date</th><th>Total (kg)</th></tr>
-    ${ds.map(d=>`<tr><td>${d.slice(8,10)}/${d.slice(5,7)}/${d.slice(2,4)}</td><td><b>${f(leafDay(d))}</b></td></tr>`).join('')}
+    ${ds.map(d=>`<tr><td>${d.slice(8,10)}/${d.slice(5,7)}/${d.slice(2,4)}</td><td><b>${f(m[d])}</b></td></tr>`).join('')}
     </table></div></div>`;
 }
 function setPrice(i,v) {
@@ -1740,8 +2071,8 @@ function setChart(m){
     swapBody();
 }
 let cur='Home';
-const TINT={Home:'#6fe08a','Green leaf':'#6fe08a',Firewood:'#f0a83a',Workers:'#5fb4f0',Bags:'#c58cf0','Tea stock':'#e8c070','Tea waste':'#a9c47a',EB:'#f5d84a',Service:'#f08a6a','M/C Tool':'#9fc0dc',History:'#f0a0c0',Report:'#5fe0d0'};
-const ICON={Home:'🏠','Green leaf':'🍃',Firewood:'🪵',Workers:'👷',Bags:'🛍️','Tea stock':'📦','Tea waste':'♻️',EB:'⚡',Service:'🔧','M/C Tool':'🛠️',History:'📝',Report:'📊'};
+const TINT={Home:'#6fe08a','Green leaf':'#6fe08a',Firewood:'#f0a83a',Workers:'#5fb4f0',Bags:'#c58cf0','Tea stock':'#e8c070','Tea waste':'#a9c47a',EB:'#f5d84a',Service:'#f08a6a','M/C Tool':'#9fc0dc',History:'#f0a0c0',Accounts:'#7be0a8',Report:'#5fe0d0'};
+const ICON={Home:'🏠','Green leaf':'🍃',Firewood:'🪵',Workers:'👷',Bags:'🛍️','Tea stock':'📦','Tea waste':'♻️',EB:'⚡',Service:'🔧','M/C Tool':'🛠️',History:'📝',Accounts:'💰',Report:'📊'};
 function addRem(e) {
     e.preventDefault();
     D.rem.push(rm.value);
@@ -1755,7 +2086,7 @@ function pageHead(p){
     return `<div class="ptitle"><div class="pi">${ICON[p]||'•'}</div><div><h2>${title}</h2><p>${sub?'Working date · '+sub:''}</p></div></div>`;
 }
 function countUp(){
-    if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+    if(prefersReducedMotion())return;
     document.querySelectorAll('#app .stat b').forEach((el,idx)=>{
         const t=el.textContent.trim();
         if(!/^-?[\d,]+(\.\d+)?$/.test(t))return;
@@ -1763,7 +2094,7 @@ function countUp(){
         if(!v)return;
         const dec=(t.split('.')[1]||'').length;
         const delay=idx*45;
-        const dur=780;
+        const dur=700;
         const t0=performance.now()+delay;
         const step=now=>{
             if(now<t0){requestAnimationFrame(step);return;}
@@ -1779,62 +2110,74 @@ function countUp(){
         requestAnimationFrame(step);
     });
 }
+/* ---- nav: built once, only classes + indicator change on navigation ---- */
+const nav=document.getElementById('nav');
+const app=document.getElementById('app');
+let lastIndX=null;
+function buildNav(){
+    nav.innerHTML='<div class="ind"></div>'+Object.keys(pages).map(k=>
+        `<button data-p="${k}" onclick="go('${k}')"><i>${ICON[k]||'•'}</i>${k}</button>`
+    ).join('');
+}
+function placeInd(instant){
+    const on=nav.querySelector('button.on'),ind=nav.querySelector('.ind');
+    if(!on||!ind)return;
+    const x=on.offsetLeft,w=on.offsetWidth;
+    if(instant||lastIndX===null){ind.style.transition='none';}
+    const moved=lastIndX!==null&&Math.abs(lastIndX-x)>4;
+    ind.style.setProperty('--x',x+'px');
+    ind.style.width=w+'px';
+    if(instant||lastIndX===null){void ind.offsetWidth;ind.style.transition='';}
+    else if(moved){
+        ind.classList.add('glide');
+        setTimeout(()=>ind.classList.remove('glide'),220);
+    }
+    lastIndX=x;
+    nav.scrollLeft=x-(nav.clientWidth-w)/2;
+}
 function go(p) {
     cur=p;
-    nav.innerHTML='<div class="ind"></div>'+Object.keys(pages).map(k=>
-        `<button class="${k===p?'on':''}" onclick="go('${k}')"><i>${ICON[k]||'•'}</i>${k}</button>`
-    ).join('');
-    const on=nav.querySelector('button.on'),ind=nav.querySelector('.ind');
-    if(on&&ind){
-        const pv=window.lastInd||{l:on.offsetLeft,w:on.offsetWidth};
-        const moved=Math.abs(pv.l-on.offsetLeft)>4;
-        ind.style.transition='none';
-        ind.style.left=pv.l+'px';
-        ind.style.width=pv.w+'px';
-        void ind.offsetWidth;
-        ind.style.transition='';
-        if(moved){
-            ind.classList.add('glide');
-            setTimeout(()=>ind.classList.remove('glide'),220);
-        }
-        ind.style.left=on.offsetLeft+'px';
-        ind.style.width=on.offsetWidth+'px';
-        window.lastInd={l:on.offsetLeft,w:on.offsetWidth};
-        nav.scrollLeft=on.offsetLeft-(nav.clientWidth-on.offsetWidth)/2;
-    }
+    nav.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
+    placeInd(false);
     const changed=window.lastPage!==p;
     window.lastPage=p;
     app.classList.remove('enter');
-    document.documentElement.style.setProperty('--tint',TINT[p]||'#6fe08a');
+    root.style.setProperty('--tint',TINT[p]||'#6fe08a');
     app.innerHTML=pageHead(p)+pages[p]();
     pieReset();
+    initTextareas();
     if(changed){void app.offsetWidth;app.classList.add('enter');window.scrollTo({top:0,behavior:'smooth'});countUp();}
 }
-const nav=document.getElementById('nav');
-const app=document.getElementById('app');
 /* liquid glass optical pointer tracking + restrained 3D micro-tilt on stat tiles */
-const prefersReducedMotion=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
-let activeTilt=null;
+let activeTilt=null,ptrEvt=null,ptrRaf=0;
 document.addEventListener('pointermove',e=>{
+    if(e.pointerType==='touch')return;
+    ptrEvt=e;
+    if(!ptrRaf)ptrRaf=requestAnimationFrame(ptrFrame);
+},{passive:true});
+function ptrFrame(){
+    ptrRaf=0;
+    const e=ptrEvt;
+    if(!e)return;
     const g=e.target.closest&&e.target.closest('.card,.stat');
-    if(activeTilt && activeTilt!==g){
+    if(activeTilt&&activeTilt!==g){
         activeTilt.style.transform='';
         activeTilt=null;
     }
-    if(!g)return;
+    if(!g||!g.isConnected)return;
     const r=g.getBoundingClientRect();
-    const x=e.clientX-r.left, y=e.clientY-r.top;
-    g.style.setProperty('--mx',x+'px');
-    g.style.setProperty('--my',y+'px');
-    if(g.classList.contains('stat') && !prefersReducedMotion() && e.pointerType!=='touch'){
+    const x=e.clientX-r.left,y=e.clientY-r.top;
+    g.style.setProperty('--mx',x.toFixed(0)+'px');
+    g.style.setProperty('--my',y.toFixed(0)+'px');
+    if(g.classList.contains('stat')&&!prefersReducedMotion()){
         const rx=((y/r.height)-0.5)*-5.5;
         const ry=((x/r.width)-0.5)*6.5;
         g.style.transform=`translate3d(0,-4px,0) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
         activeTilt=g;
     }
-},{passive:true});
+}
 document.addEventListener('pointerout',e=>{
-    if(activeTilt && (!e.relatedTarget || !activeTilt.contains(e.relatedTarget))){
+    if(activeTilt&&(!e.relatedTarget||!activeTilt.contains(e.relatedTarget))){
         activeTilt.style.transform='';
         activeTilt=null;
     }
@@ -1850,12 +2193,19 @@ document.addEventListener('pointerdown',e=>{
     b.appendChild(s);
     setTimeout(()=>s.remove(),650);
 });
+/* keep nav indicator + reason boxes correct on resize / when web fonts finish loading */
+let rzT=0;
+addEventListener('resize',()=>{
+    clearTimeout(rzT);
+    rzT=setTimeout(()=>{placeInd(true);initTextareas();},140);
+});
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{placeInd(true);initTextareas();});
 /* ambient liquid light bokeh motes */
 (function(){
     if(prefersReducedMotion())return;
     const c=document.createElement('div');
     c.className='leafbg';
-    for(let i=0;i<10;i++){
+    for(let i=0;i<8;i++){
         const s=document.createElement('span');
         const sz=8+Math.random()*18;
         s.style.width=sz+'px';
@@ -1867,6 +2217,7 @@ document.addEventListener('pointerdown',e=>{
     }
     document.body.prepend(c);
 })();
+buildNav();
 go('Home');
 loadFromServer(false);
 </script>
