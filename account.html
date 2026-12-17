@@ -916,7 +916,7 @@ const hrs = r => {
     if (h < 0) h += 24;
     return Math.max(0, h - n(r.brk));
 };
-const WORKER_RATE = 45;
+const WORKER_RATE = 55;
 const MAXAMT = 1000000;          // cap for every credit / debit entry (₹10,00,000)
 const BAGS = ['HD Premium','Harihara Tea'];
 const sum = (a,fn) => a.reduce((s,r)=>s+fn(r),0);
