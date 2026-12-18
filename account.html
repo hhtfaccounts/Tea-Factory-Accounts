@@ -742,7 +742,8 @@ const defaultData = () => ({
     fprice:{},
     ftypes:['Firewood type 1'],
     workers:[],
-    staff:[],   // staff: {name, salary}  (monthly salary)
+    staffNames:[],   // list of staff names (for the dropdown)
+    staff:[],        // salary entries: {name, salary}
     sp:[],
     leaf:[],
     fire:[],
@@ -1010,8 +1011,11 @@ function form(s,extra='') {
         if (t==='sel') {
             return `<label>${l}<select id="${id}">${D.suppliers.map(x=>`<option>${esc(x)}</option>`).join('')}</select></label>`;
         }
-        if (t==='fsel'||t==='wsel'||t==='ftsel') {
-            const list = t==='fsel' ? D.fsup : t==='wsel' ? D.workers : D.ftypes;
+        if (t==='fsel'||t==='wsel'||t==='ftsel'||t==='ssel') {
+            const list = t==='fsel' ? D.fsup
+                       : t==='wsel' ? D.workers
+                       : t==='ssel' ? D.staffNames
+                       : D.ftypes;
             return `<label>${l}<select id="${id}">${list.map(x=>`<option>${esc(x)}</option>`).join('')}</select></label>`;
         }
         if (t==='bag') {
@@ -1038,6 +1042,10 @@ function add(e,k) {
     const s = sec[k];
     const r = {};
     s.F.forEach(([fld]) => r[fld] = document.getElementById('f_'+k+'_'+fld).value);
+    if (k==='staff' && !D.staffNames.length) {
+        notify('Add a staff name first using + Staff.');
+        return;
+    }
     if ((REQ[k]||[]).some(x => r[x]==='')) {
         notify('Please fill in all required fields.');
         return;
@@ -1046,7 +1054,16 @@ function add(e,k) {
         notify('Enter the number of days or OT hours.');
         return;
     }
-    if (k==='staff') r.name = r.name.trim();
+    if (k==='staff') {
+        const ex = D.staff.find(x => x.name === r.name);
+        if (ex) {                       // same person: just update the salary
+            ex.salary = r.salary;
+            save();
+            go(cur);
+            notify('Salary updated for ' + r.name + '.');
+            return;
+        }
+    }
     D[k].push(r);
     save();
     go(cur);
@@ -1581,9 +1598,9 @@ sec.dr = {
     C:[]
 };
 sec.staff = {
-    t:'Staff',
+    t:'Staff monthly salary',
     k:'staff',
-    F:[['name','Name','text'],['salary','Monthly salary ₹','number']],
+    F:[['name','Staff','ssel'],['salary','Monthly salary ₹','number']],
     C:[]
 };
 const COL = ['#2f6b3a','#e0a030','#3b7dd8','#c0504d','#8e5bb5','#2aa198','#d2691e','#7f8c8d'];
@@ -1614,6 +1631,7 @@ function wbBuild() {
         {key:'fprice',value:JSON.stringify(D.fprice)},
         {key:'ftypes',value:JSON.stringify(D.ftypes)},
         {key:'workers',value:JSON.stringify(D.workers)},
+        {key:'staffNames',value:JSON.stringify(D.staffNames||[])},
         {key:'selDate',value:D.selDate||''}
     ]),'Settings');
     XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(
@@ -1672,10 +1690,16 @@ function importXls(file,q) {
                         if(o.key==='fprice')D.fprice=JSON.parse(o.value);
                         if(o.key==='ftypes')D.ftypes=JSON.parse(o.value);
                         if(o.key==='workers')D.workers=JSON.parse(o.value);
+                        if(o.key==='staffNames')D.staffNames=JSON.parse(o.value);
                         if(o.key==='selDate'&&o.value)D.selDate=o.value;
                     } catch(e) {}
                 });
             }
+            /* make sure every staff member with a salary is also in the dropdown list */
+            if (!Array.isArray(D.staffNames)) D.staffNames = [];
+            (D.staff||[]).forEach(s=>{
+                if (s.name && !D.staffNames.includes(s.name)) D.staffNames.push(s.name);
+            });
             D = normaliseData(D);
             dbDirty = true;
             const success = await saveToServer();
@@ -1689,8 +1713,7 @@ function importXls(file,q) {
         }
     };
     r.readAsArrayBuffer(file);
-}
-/* =========================================================
+}/* =========================================================
    JSON BACKUP AND RESTORE
    ========================================================= */
 function downloadBackup() {
@@ -1839,22 +1862,31 @@ function workBlock() {
     <p class="mu">Total for ${dm(sd)}: <b>${f(th)} hrs</b> · <b>₹${f(th*WORKER_RATE)}</b></p>
     </div>`;
 }
-/* Staff: name + monthly salary only (no date / time) */
+/* Staff: names list + monthly salary per staff (no date / time) */
 function staffBlock() {
     const tot = sum(D.staff, r => n(r.salary));
-    const rows = D.staff.map((s,i)=>`<tr><td>${esc(s.name)}</td>
+    const nameRows = D.staffNames.map((s,i)=>`<tr><td>${esc(s)}</td>
+        <td><button class="p sm" onclick="lRen('staffNames',${i},['staff'],'name')">Rename</button>
+        <button class="del" onclick="lDel('staffNames',${i},['staff'],'name')">Delete</button></td></tr>`).join('');
+    const salRows = D.staff.map((s,i)=>`<tr><td>${esc(s.name)}</td>
         <td><input type="number" step="any" style="min-width:90px;width:130px" value="${esc(s.salary)}" onchange="setStaffSalary(${i},this.value)"></td>
-        <td><button class="p sm" onclick="renStaff(${i})">Rename</button>
-        <button class="del" onclick="del('staff',${i})">Delete</button></td></tr>`).join('');
-    return `<div class="card"><h3>Staff</h3>
-    ${form(sec.staff)}
+        <td><button class="del" onclick="del('staff',${i})">Delete</button></td></tr>`).join('');
+    return `<div class="card"><h3>Staff names</h3>
+    <div class="tw"><table>
+        <tr><th>Staff</th><th>Actions</th></tr>
+        ${nameRows}
+    </table></div>
+    ${D.staffNames.length ? '' : '<p class="mu">No staff yet. Click + Staff below to add a name.</p>'}
+    </div>
+    <div class="card"><h3>${sec.staff.t}</h3>
+    ${form(sec.staff,`<button type="button" class="p" onclick="lAdd('staffNames','New staff name')">+ Staff</button>`)}
     ${D.staff.length
         ? `<div class="tw"><table>
-            <tr><th>Name</th><th>Monthly salary ₹</th><th>Actions</th></tr>
-            ${rows}
+            <tr><th>Staff</th><th>Monthly salary ₹</th><th></th></tr>
+            ${salRows}
             <tr><th>Total</th><th>₹${f(tot)}</th><th></th></tr>
            </table></div>`
-        : '<p class="mu">No staff added yet.</p>'}
+        : '<p class="mu">No salaries added yet.</p>'}
     </div>`;
 }
 function setStaffSalary(i,v) {
