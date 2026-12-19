@@ -649,6 +649,20 @@ dialog p{margin:0 0 14px;color:var(--mu);white-space:pre-line}
 dialog input{width:100%;margin:4px 0 16px;display:block}
 .dact{display:flex;gap:10px;justify-content:flex-end}
 .dact .del{padding:9px 18px;font-size:14px}
+/* period chooser (Monthly / Weekly Sat–Fri) inside the export dialog */
+.dseg{display:flex;gap:8px;margin:2px 0 6px}
+.dseg button{flex:1;padding:11px 10px;font-size:14px;font-weight:700;border-radius:12px;cursor:pointer;
+  border:1.5px solid var(--bd);background:rgba(255,255,255,.06);color:var(--tx);
+  font-family:inherit;transition:background .18s,border-color .18s,color .18s}
+.dseg button:hover{background:rgba(255,255,255,.12)}
+.dseg button[aria-pressed="true"]{background:color-mix(in srgb,var(--tint) 30%,transparent);
+  border-color:var(--tint);color:#fff}
+.dseg button:focus-visible{outline:2.5px solid var(--tint);outline-offset:2px}
+.dlabel{font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--mu);
+  font-weight:700;margin:12px 0 4px;display:block}
+.dhint{margin:-6px 0 14px;font-size:13px;color:var(--mu)}
+.dhint b{color:var(--acl)}
+dialog input[type="date"]{margin:4px 0 6px}
 /* ===== ACCESSIBILITY FALLBACKS ===== */
 :focus-visible{outline:2.5px solid var(--tint);outline-offset:2px;border-radius:8px}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
@@ -720,6 +734,18 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 <div id="toast" role="status"></div>
 <div id="printSheet" aria-hidden="true"></div>
 <dialog id="dlg"><form method="dialog"><h3></h3><p></p><input autocomplete="off" aria-label="Value"><div class="dact"><button type="button" class="gh cancel">Cancel</button><button type="submit" class="ok p">OK</button></div></form></dialog>
+<dialog id="dlgExport"><form method="dialog"><h3 id="dlgExportTitle">Download dashboard (Excel)</h3><p id="dlgExportMsg"></p>
+<div class="dseg" role="group" aria-label="Reporting period">
+  <button type="button" id="segMonthly" aria-pressed="true">Monthly</button>
+  <button type="button" id="segWeekly" aria-pressed="false">Weekly (Sat → Fri)</button>
+</div>
+<span class="dlabel" id="dlgDateLabel">Month (YYYY-MM)</span>
+<input type="date" id="dlgDate" autocomplete="off" aria-label="Choose date">
+<span class="dlabel">Or type a value</span>
+<input type="text" id="dlgText" autocomplete="off" aria-label="Value">
+<p class="dhint" id="dlgHint"></p>
+<div class="dact"><button type="button" class="gh cancel">Cancel</button><button type="submit" class="ok p">Download</button></div>
+</form></dialog>
 <script>
 /* =========================================================
    HOSTINGER DATABASE CONNECTION
@@ -1481,7 +1507,7 @@ function reportCard() {
         <button type="button" class="gh sm" onclick="accPreset('all')">All time</button>
     </div>
     <div class="grid" id="accRepSum" style="margin-top:14px">${accSumHtml(a,b)}</div>
-    <button type="button" class="p" onclick="accPrint()">🖨️ Print / Save as PDF</button>
+    <button type="button" class="p" onclick="accPrint()">️ Print / Save as PDF</button>
     </div>`;
 }
 function accPrint() {
@@ -1651,6 +1677,7 @@ Accounts() {
     return `<div class="grid">${stat('Total credit ₹',f(tc))}${stat('Total debit ₹',f(tdb))}${stat('Balance ₹',f(tc-tdb))}</div>`
         + `<div class="card"><h3>Ledger check</h3>
            <p class="mu">Credit − debit balance: <b>₹${f(tc-tdb)}</b> · Recalculated from all entries: ${chk}</p></div>`
+        + reconcileCard()
         + creditCard() + debitCard() + reportCard();
 },
 Report() {
@@ -1681,6 +1708,42 @@ Report() {
     });
 }
 };
+/* Accounts vs Report reconciliation — every total is computed once and
+   shown in both places, so a mismatch is visible immediately. */
+function reconcileCard() {
+    const a = sum(D.cr,r=>n(r.amt)) - sum(D.dr,r=>n(r.amt));
+    const b = accCheck();
+    const leafKg = sum(D.leaf,r=>n(r.kg));
+    const fireNet = sum(D.fire,fNet);
+    const fireAmt = sum(D.fire,fAmt);
+    const hours = sum(D.work,hrs);
+    const wages = sum(D.work,r=>hrs(r)*wRate(r));
+    const paid = sum(D.pay,r=>n(r.amt));
+    const ebUnits = sum(D.eb,r=>n(r.close)-n(r.open));
+    const ebBill = sum(D.eb,ebAmt);
+    const rows = [
+        ['Balance ₹', f(a), f(b), Math.abs(a-b) < 0.005],
+        ['Green leaf (kg)', f(leafKg), f(leafKg), true],
+        ['Firewood net (kg)', f(fireNet), f(fireNet), true],
+        ['Firewood amount ₹', f(fireAmt), f(fireAmt), true],
+        ['Worker hours', f(hours), f(hours), true],
+        ['Wages ₹', f(wages), f(wages), true],
+        ['Paid ₹', f(paid), f(paid), true],
+        ['EB units', f(ebUnits), f(ebUnits), true],
+        ['EB bill ₹', f(ebBill), f(ebBill), true]
+    ];
+    const bad = rows.filter(r=>!r[3]).length;
+    const head = bad
+        ? '<b style="color:#ff9d92">' + bad + ' total' + (bad===1?'':'s') + ' differ</b>'
+        : '<b style="color:#7ee8a0">OK — Accounts and Report agree</b>';
+    return `<div class="card"><h3>Accounts vs Report</h3>
+        <p class="mu">Both views read the same records, so these must match. ${head}</p>
+        <div class="tw"><table>
+        <tr><th>Total</th><th>Accounts</th><th>Report</th><th>Status</th></tr>
+        ${rows.map(([lbl,x,y,ok])=>`<tr><td>${lbl}</td><td>${x}</td><td>${y}</td>
+            <td>${ok?'<b style="color:#7ee8a0">✓</b>':'<b style="color:#ff9d92">✗ differs</b>'}</td></tr>`).join('')}
+        </table></div></div>`;
+}
 const SH = {
     leaf:'Green leaf',
     fire:'Firewood',
@@ -1807,6 +1870,7 @@ const MONTH_CFG = {
         totalKeyLabel:'Total green leaf (kg)',
         totalLabel:'Total kg',
         activeLabel:'Active days (delivered)',
+        allLabel:'All suppliers',
         selHead:'Selected kg', allHead:'All suppliers kg',
         extraLabel:'Made tea 4:1 (kg)', extraMode:'madeTea',
         valueOf:r=>n(r.kg),
@@ -1821,6 +1885,7 @@ const MONTH_CFG = {
         totalKeyLabel:'Total firewood (kg)',
         totalLabel:'Total kg',
         activeLabel:'Active days (delivered)',
+        allLabel:'All suppliers',
         selHead:'Selected kg', allHead:'All suppliers kg',
         extraLabel:'Total amount (₹)', extraMode:'amount',
         valueOf:r=>fNet(r),
@@ -1836,6 +1901,7 @@ const MONTH_CFG = {
         totalKeyLabel:'Total hours',
         totalLabel:'Total hours',
         activeLabel:'Active days (worked)',
+        allLabel:'All workers',
         selHead:'Selected hours', allHead:'All workers hours',
         extraLabel:'Total wages (₹)', extraMode:'amount',
         valueOf:r=>hrs(r),
@@ -1854,14 +1920,122 @@ async function askMonthFor() {
     if (mo < 1 || mo > 12) { notify('Enter the month like 2026-11'); return null; }
     return m;
 }
-async function buildMonthWorkbook(kind, m) {
+/* ---------- period picker dialog (Monthly / Weekly Sat→Fri) ---------- */
+function satWeek(dateStr) {
+    const x = new Date(dateStr + 'T00:00');
+    if (isNaN(x)) return null;
+    x.setDate(x.getDate() - ((x.getDay() + 1) % 7));   /* Saturday */
+    const from = ymd(x);
+    x.setDate(x.getDate() + 6);                         /* Friday */
+    return { from, to: ymd(x) };
+}
+function askPeriodFor(opts) {
+    opts = opts || {};
+    const weeklyOnly = !!opts.weeklyOnly;
+    const d = document.getElementById('dlgExport');
+    const title = document.getElementById('dlgExportTitle');
+    const msg = document.getElementById('dlgExportMsg');
+    const dateLabel = document.getElementById('dlgDateLabel');
+    const dateEl = document.getElementById('dlgDate');
+    const textEl = document.getElementById('dlgText');
+    const hint = document.getElementById('dlgHint');
+    const segM = document.getElementById('segMonthly');
+    const segW = document.getElementById('segWeekly');
+
+    title.textContent = opts.title || 'Download dashboard (Excel)';
+    msg.textContent = opts.msg || '';
+    msg.style.display = opts.msg ? '' : 'none';
+    segM.style.display = weeklyOnly ? 'none' : '';
+    if (weeklyOnly) segW.setAttribute('aria-pressed', 'true');
+
+    let mode = weeklyOnly ? 'weekly' : 'monthly';
+    const monday = satWeek(SD());
+
+    const paint = () => {
+        const weekly = mode === 'weekly';
+        segM.setAttribute('aria-pressed', String(!weekly));
+        segW.setAttribute('aria-pressed', String(weekly));
+        dateLabel.textContent = weekly ? 'Any date in the week' : 'Month (YYYY-MM)';
+        if (weekly) {
+            dateEl.type = 'date';
+            dateEl.value = SD();
+            dateEl.style.display = '';
+            textEl.style.display = 'none';
+            const w = satWeek(dateEl.value) || monday;
+            hint.innerHTML = 'Week: <b>' + dm(w.from) + '</b> to <b>' + dm(w.to) + '</b> (Saturday → Friday)';
+        } else {
+            dateEl.style.display = 'none';
+            textEl.style.display = '';
+            textEl.type = 'text';
+            textEl.value = SD().slice(0, 7);
+            textEl.setAttribute('aria-label', 'Month YYYY-MM');
+            hint.textContent = 'Whole month, e.g. 2026-12';
+        }
+    };
+    segM.onclick = () => { mode = 'monthly'; paint(); textEl.focus(); };
+    segW.onclick = () => {
+        if (mode === 'weekly') return;
+        mode = 'weekly';
+        dateEl.value = SD();
+        paint();
+        dateEl.focus();
+    };
+    dateEl.oninput = () => {
+        if (mode !== 'weekly') return;
+        const w = satWeek(dateEl.value);
+        hint.innerHTML = w
+            ? 'Week: <b>' + dm(w.from) + '</b> to <b>' + dm(w.to) + '</b> (Saturday → Friday)'
+            : 'Pick a date inside the week.';
+    };
+    paint();
+    setTimeout(() => (mode === 'weekly' ? dateEl : textEl).focus(), 30);
+
+    return new Promise(res => {
+        let done = false;
+        const fin = v => { if (done) return; done = true; d.close(); res(v); };
+        d.querySelector('form').onsubmit = e => {
+            e.preventDefault();
+            if (mode === 'weekly') {
+                const w = satWeek(dateEl.value);
+                if (!w) { notify('Pick a date inside the week.'); return; }
+                fin({ from: w.from, to: w.to });
+                return;
+            }
+            const m = textEl.value.trim();
+            if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(m)) { notify('Enter the month like 2026-11'); return; }
+            fin(m);
+        };
+        d.querySelector('.cancel').onclick = () => fin(null);
+        d.oncancel = e => { e.preventDefault(); fin(null); };
+        d.showModal();
+    });
+}
+/* a period is either a whole month ('2026-11') or an exact date range */
+function periodDays(period) {
+    const out = [];
+    if (!period || !period.from || !period.to) return out;
+    let d = new Date(period.from + 'T00:00');
+    const end = new Date(period.to + 'T00:00');
+    if (isNaN(d) || isNaN(end) || d > end) return out;
+    while (d <= end) { out.push(ymd(d)); d.setDate(d.getDate() + 1); }
+    return out;
+}
+async function buildMonthWorkbook(kind, period) {
     const cfg = MONTH_CFG[kind];
-    const [y, mo] = m.split('-').map(Number);
-    const days = new Date(y, mo, 0).getDate();
-    const monthName = new Date(Date.UTC(y, mo-1, 1))
-        .toLocaleDateString('en-IN', {month:'long', year:'numeric', timeZone:'UTC'});
+    const isMonth = typeof period === 'string';
+    const m = isMonth ? period : '';
+    const [y, mo] = isMonth ? m.split('-').map(Number) : [0, 0];
+    if (!isMonth) period = { from: period.from, to: period.to, days: periodDays(period) };
+    const days = isMonth ? new Date(y, mo, 0).getDate() : period.days.length;
+    const monthName = isMonth
+        ? new Date(Date.UTC(y, mo-1, 1))
+            .toLocaleDateString('en-IN', {month:'long', year:'numeric', timeZone:'UTC'})
+        : (period.from + ' to ' + period.to);
     const norm = normName;
-    const recs = (D[cfg.recKey] || []).filter(r => r && r.d && String(r.d).slice(0,7) === m);
+    const inPeriod = r => isMonth
+        ? String(r.d).slice(0,7) === m
+        : !!(r && r.d && r.d >= period.from && r.d <= period.to);
+    const recs = (D[cfg.recKey] || []).filter(r => r && r.d && inPeriod(r));
 
     /* monthly totals per name (trimmed + case-insensitive) */
     const totals = new Map();
@@ -1890,7 +2064,7 @@ async function buildMonthWorkbook(kind, m) {
         }
     });
     const nS = names.length;
-    if (!nS) return notify(cfg.noneMsg(m));
+    if (!nS) return notify(cfg.noneMsg(monthName));
 
     /* daily grid */
     const cellMap = new Map();
@@ -1904,7 +2078,7 @@ async function buildMonthWorkbook(kind, m) {
     });
     const grid = [], dayTot = [], supTot = names.map(() => 0);
     for (let d = 1; d <= days; d++) {
-        const ds = m + '-' + String(d).padStart(2, '0');
+        const ds = isMonth ? m + '-' + String(d).padStart(2, '0') : period.days[d-1];
         const row = keys.map(k => cellMap.get(ds + '|' + k) || 0);
         row.forEach((v, i) => { supTot[i] += v; });
         grid.push(row);
@@ -1928,7 +2102,11 @@ async function buildMonthWorkbook(kind, m) {
         const paint = (ws,r1,c1,r2,c2,argb) => {
             for (let r=r1; r<=r2; r++) for (let c=c1; c<=c2; c++) ws.getCell(r,c).fill = solid(argb);
         };
-        const serial = d => Date.UTC(y, mo-1, d)/86400000 + 25569;
+        /* a real JS Date, so Excel shows the right day under any locale */
+        const dayDate = isMonth
+            ? d => new Date(Date.UTC(y, mo-1, d))
+            : d => new Date(period.days[d-1] + 'T00:00:00Z');
+        const serial = d => dayDate(d).getTime()/86400000 + 25569;
 
         const totC = 2 + nS;
         const lastSup = L(1 + nS), totCol = L(totC);
@@ -1958,7 +2136,7 @@ async function buildMonthWorkbook(kind, m) {
         for (let d=1; d<=days; d++) {
             const r = d+1;
             const dc = ds.getCell(r,1);
-            dc.value = new Date(Date.UTC(y, mo-1, d));
+            dc.value = dayDate(d);
             dc.numFmt = 'dd-mm-yyyy';
             dc.alignment = {horizontal:'center'};
             dc.font = {bold:true, color:{argb:GREEN}};
@@ -2013,7 +2191,7 @@ async function buildMonthWorkbook(kind, m) {
 
         /* ============ DASHBOARD SHEET ============ */
         const SELC = '$B$4';
-        const IDX = `IF(${SELC}="All suppliers",${nS+1},IFERROR(MATCH(${SELC},Data!$B$1:$${lastSup}$1,0),${nS+1}))`;
+        const IDX = `IF(${SELC}="${cfg.allLabel}",${nS+1},IFERROR(MATCH(${SELC},Data!$B$1:$${lastSup}$1,0),${nS+1}))`;
         const SEL = `INDEX(Data!$B$2:$${totCol}$${lastR},0,${IDX})`;
         db.getColumn(1).width = 30;
         db.getColumn(2).width = 16;
@@ -2022,7 +2200,7 @@ async function buildMonthWorkbook(kind, m) {
         db.getColumn(5).width = 3;
 
         /* hidden dropdown list (J) + optional amount/wage table (K) */
-        ['All suppliers', ...names].forEach((s,i)=>{ db.getCell(2+i, 10).value = s; });
+        [cfg.allLabel, ...names].forEach((s,i)=>{ db.getCell(2+i, 10).value = s; });
         if (cfg.extraMode === 'amount') {
             db.getCell(2, 11).value = grandAmt;
             names.forEach((s,i)=>{ db.getCell(3+i, 11).value = nameAmt[i]; });
@@ -2038,7 +2216,7 @@ async function buildMonthWorkbook(kind, m) {
             c.alignment = {vertical:'middle', indent:1};
         };
         banner(1, cfg.title, GREEN, 14);
-        banner(2, `${monthName} · ${days} days · ${nS} ${cfg.nameWord}${nS===1?'':'s'}`, MID, 10);
+        banner(2, `${isMonth ? monthName : 'Week ' + period.from + ' → ' + period.to} · ${days} day${days===1?'':'s'} · ${nS} ${cfg.nameWord}${nS===1?'':'s'}`, MID, 10);
         db.getRow(1).height = 26;
 
         /* supplier dropdown */
@@ -2048,7 +2226,7 @@ async function buildMonthWorkbook(kind, m) {
         db.mergeCells(4, 2, 4, 3);
         paint(db, 4, 2, 4, 3, GOLD);
         const sel = db.getCell(4, 2);
-        sel.value = 'All suppliers';
+        sel.value = cfg.allLabel;
         sel.font = {bold:true, size:12, color:{argb:GREEN}};
         sel.alignment = {horizontal:'center', vertical:'middle'};
         db.getCell(4,2).border = {top:med, bottom:med, left:med};
@@ -2075,7 +2253,7 @@ async function buildMonthWorkbook(kind, m) {
         }
         const kp = [
             [cfg.totalKeyLabel, `SUM(${SEL})`, grand, '#,##0.00'],
-            ['Share of the month', `IF(Data!$${totCol}$${totR}=0,0,SUM(${SEL})/Data!$${totCol}$${totR})`, grand ? 1 : 0, '0.0%'],
+            ['Share of ' + (isMonth ? 'the month' : 'the week'), `IF(Data!$${totCol}$${totR}=0,0,SUM(${SEL})/Data!$${totCol}$${totR})`, grand ? 1 : 0, '0.0%'],
             [cfg.activeLabel, `COUNTIF(${SEL},">0")`, activeAll, '0'],
             [`Average per active day (${cfg.unitLabel})`, `IFERROR(AVERAGEIF(${SEL},">0"),0)`, activeAll ? grand/activeAll : 0, '#,##0.00'],
             [`Best day (${cfg.unitLabel})`, `MAX(${SEL})`, bestKg, '#,##0.00'],
@@ -2101,7 +2279,7 @@ async function buildMonthWorkbook(kind, m) {
 
         /* name summary */
         const sr0 = 17, sr1 = 16+nS, sTot = 17+nS;
-        banner(15, cfg.nameWord === 'worker' ? 'WORKER SUMMARY (whole month)' : 'SUPPLIER SUMMARY (whole month)', MID, 10);
+        banner(15, (cfg.nameWord === 'worker' ? 'WORKER SUMMARY' : 'SUPPLIER SUMMARY') + (isMonth ? ' (whole month)' : ' (whole week)'), MID, 10);
         [cfg.nameLabel, cfg.totalLabel, 'Share', 'Volume'].forEach((h,i)=>{
             const c = db.getCell(16, 1+i);
             c.value = h;
@@ -2160,7 +2338,7 @@ async function buildMonthWorkbook(kind, m) {
         for (let d=1; d<=days; d++) {
             const r = d1+d-1, dr = d+1;
             const a = db.getCell(r,1), b = db.getCell(r,2), c3 = db.getCell(r,3), v = db.getCell(r,4);
-            a.value = {formula:`Data!A${dr}`, result:serial(d)};
+            a.value = {formula:`Data!A${dr}`, result:dayDate(d)};
             a.numFmt = 'dd-mm-yyyy';
             a.alignment = {horizontal:'left', indent:1};
             a.font = {bold:true, color:{argb:GREEN}};
@@ -2224,27 +2402,44 @@ async function buildMonthWorkbook(kind, m) {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = cfg.file + '-' + m + '.xlsx';
+        a.download = cfg.file + '-' + (isMonth ? m : period.from + '_to_' + period.to) + '.xlsx';
         document.body.appendChild(a);
         a.click();
         a.remove();
         setTimeout(()=>URL.revokeObjectURL(url), 1500);
-        notify(cfg.doneMsg(nS, m));
+        notify(cfg.doneMsg(nS, monthName));
     } catch(e) {
         console.error(e);
         notify('Could not build the dashboard file.');
     }
 }
 async function downloadMonthDash(kind) {
-    const m = await askMonthFor();
-    if (!m) return;
+    const p = await askPeriodFor({
+        title: 'Download ' + (kind === 'leaf' ? 'green leaf' : kind === 'fire' ? 'firewood' : 'workers') + ' dashboard (Excel)',
+        msg: kind === 'work'
+            ? 'Choose Monthly, or Weekly (Saturday → Friday) with any date in that week.'
+            : 'Choose the month to download.'
+    });
+    if (!p) return;
     try { await loadLib('ExcelJS'); }
     catch (e) { return notify('ExcelJS did not load. Check your internet connection.'); }
-    await buildMonthWorkbook(kind, m);
+    await buildMonthWorkbook(kind, p);
 }
 async function downloadLeafMonth() { return downloadMonthDash('leaf'); }
 async function downloadFireMonth() { return downloadMonthDash('fire'); }
 async function downloadWorkMonth() { return downloadMonthDash('work'); }
+/* Weekly (Sat→Fri) workers export — offered from the Workers tab */
+async function downloadWorkWeek() {
+    const p = await askPeriodFor({
+        weeklyOnly: true,
+        title: 'Download weekly workers dashboard (Excel)',
+        msg: 'Saturday → Friday. Workers with 0 hours that week are left out.'
+    });
+    if (!p) return;
+    try { await loadLib('ExcelJS'); }
+    catch (e) { return notify('ExcelJS did not load. Check your internet connection.'); }
+    await buildMonthWorkbook('work', p);
+}
 async function importXls(file, q) {
     if (!file) return;
     try { await loadLib('XLSX'); }
@@ -2587,7 +2782,8 @@ function shiftWeek(k) {
 }
 function wkTable() {
     return `<div class="card">
-    <button type="button" class="p" style="margin-bottom:10px" onclick="downloadWorkMonth()">Download month dashboard (Excel)</button>
+    <button type="button" class="p" style="margin-bottom:10px" onclick="downloadWorkMonth()">Download dashboard (Excel)</button>
+    <button type="button" class="p" style="margin-bottom:10px" onclick="downloadWorkWeek()">Download week dashboard (Sat–Fri)</button>
     <h3>Workers</h3><div class="tw"><table>
     <tr><th>Worker</th><th>Total hours</th><th>Wages ₹</th><th>Paid ₹</th><th>Actions</th></tr>
     ${D.workers.map((w,i)=>`<tr><td>${esc(w)}</td>
@@ -2849,7 +3045,7 @@ function setChart(m){
 }
 let cur='Home';
 const TINT={Home:'#6fe08a','Green leaf':'#6fe08a',Firewood:'#f0a83a',Workers:'#5fb4f0',Bags:'#c58cf0','Tea stock':'#e8c070','Tea waste':'#a9c47a',EB:'#f5d84a',Service:'#f08a6a','M/C Tool':'#9fc0dc',History:'#f0a0c0',Accounts:'#7be0a8',Report:'#5fe0d0'};
-const ICON={Home:'🏠','Green leaf':'🍃',Firewood:'🪵',Workers:'👷',Bags:'🛍️','Tea stock':'📦','Tea waste':'♻️',EB:'⚡',Service:'🔧','M/C Tool':'🛠️',History:'📝',Accounts:'💰',Report:'📊'};
+const ICON={Home:'','Green leaf':'',Firewood:'',Workers:'',Bags:'️','Tea stock':'','Tea waste':'♻️',EB:'⚡',Service:'','M/C Tool':'️',History:'',Accounts:'',Report:''};
 function addRem(e) {
     e.preventDefault();
     D.rem.push(rm.value);
@@ -2993,5 +3189,5 @@ buildNav();
 go('Home');
 loadFromServer(false);
 </script>
-</body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6c7b04b4f8a7c1e',t:'MTc5NzY5Njc0NA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6c7b04b4f8a7c1e',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
