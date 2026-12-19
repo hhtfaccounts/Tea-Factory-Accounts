@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <title>Harihara Tea Factory</title>
 <meta name="description" content="Tea Factory Accounts web app for tracking green leaf, firewood, workers, bags, tea stock, tea waste, EB readings, service, tools, history, accounts and reports.">
 <meta property="og:title" content="Harihara Tea Factory">
@@ -646,11 +645,15 @@ dialog[open]{animation:dpop .36s var(--ease-spring) both}
 @keyframes fadein{from{opacity:0}to{opacity:1}}
 dialog form{display:block;padding:24px}
 dialog h3{font-size:19px;margin:0 0 8px}
-dialog p{margin:0 0 14px;color:var(--mu)}
+dialog p{margin:0 0 14px;color:var(--mu);white-space:pre-line}
 dialog input{width:100%;margin:4px 0 16px;display:block}
 .dact{display:flex;gap:10px;justify-content:flex-end}
 .dact .del{padding:9px 18px;font-size:14px}
 /* ===== ACCESSIBILITY FALLBACKS ===== */
+:focus-visible{outline:2.5px solid var(--tint);outline-offset:2px;border-radius:8px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+  outline:2.5px solid var(--tint);outline-offset:2px;
+}
 @media(prefers-reduced-motion:reduce){
   *{animation:none!important;transition:none!important}
   .leafbg{display:none}
@@ -659,6 +662,14 @@ dialog input{width:100%;margin:4px 0 16px;display:block}
   header,.card,.stat,nav,input,select,textarea,dialog,#toast{
     backdrop-filter:none;-webkit-backdrop-filter:none;
     background:rgba(14,38,26,.96);
+  }
+}
+/* mobile: keep the first column visible while scrolling wide tables */
+@media(max-width:720px){
+  .tw table:not(.hist-tbl) th:first-child,
+  .tw table:not(.hist-tbl) td:first-child{
+    position:sticky;left:0;z-index:1;
+    background:rgba(9,26,19,.94);
   }
 }
 /* ===== PRINTABLE ACCOUNTS REPORT ===== */
@@ -699,7 +710,6 @@ dialog input{width:100%;margin:4px 0 16px;display:block}
   #printSheet *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
 <body>
 <div class="bgbase"></div>
@@ -709,7 +719,7 @@ dialog input{width:100%;margin:4px 0 16px;display:block}
 <main id="app"></main>
 <div id="toast" role="status"></div>
 <div id="printSheet" aria-hidden="true"></div>
-<dialog id="dlg"><form method="dialog"><h3></h3><p></p><input autocomplete="off"><div class="dact"><button type="button" class="gh cancel">Cancel</button><button type="submit" class="ok p">OK</button></div></form></dialog>
+<dialog id="dlg"><form method="dialog"><h3></h3><p></p><input autocomplete="off" aria-label="Value"><div class="dact"><button type="button" class="gh cancel">Cancel</button><button type="submit" class="ok p">OK</button></div></form></dialog>
 <script>
 /* =========================================================
    HOSTINGER DATABASE CONNECTION
@@ -719,6 +729,7 @@ let dbLoaded = false;
 let dbSaving = false;
 let dbDirty = false;
 let saveTimer = null;
+let retryTimer = null;
 let currentSavePromise = null;
 const root = document.documentElement;
 const baseTitle = document.title;
@@ -728,7 +739,7 @@ const dbStatus = message => {
     const live = document.getElementById('live');
     if (live) {
         const m = String(message).toLowerCase();
-        const k = m.includes('fail') ? 'bad'
+        const k = (m.includes('fail') || m.includes('conflict')) ? 'bad'
             : (m.includes('waiting') || m.includes('connecting') || m.includes('loading')) ? 'wait'
             : 'ok';
         live.className = 'live ' + k;
@@ -760,7 +771,9 @@ const defaultData = () => ({
     rem:[],
     cr:[],
     dr:[],
-    oldStock:0
+    oldStock:0,
+    wasteBase:1909,
+    ebBase:19167.83
 });
 function normaliseData(data) {
     const defaults = defaultData();
@@ -770,6 +783,13 @@ function normaliseData(data) {
             data[key] = defaults[key];
         }
     }
+    ['suppliers','fsup','ftypes','workers','staffNames','staff','sp','leaf','fire','work',
+     'pay','bags','disp','waste','eb','svc','tools','notes','rem','cr','dr'].forEach(k => {
+        if (!Array.isArray(data[k])) data[k] = Array.isArray(defaults[k]) ? defaults[k] : [];
+    });
+    if (!data.price || typeof data.price !== 'object' || Array.isArray(data.price)) data.price = {};
+    if (!data.fprice || typeof data.fprice !== 'object' || Array.isArray(data.fprice)) data.fprice = {};
+    if (data.selDate && !/^\d{4}-\d{2}-\d{2}$/.test(String(data.selDate))) delete data.selDate;
     return Object.assign(defaults, data);
 }
 async function apiRequest(url, options={}) {
@@ -847,12 +867,12 @@ async function saveToServer() {
                 });
                 if (response.status === 409) {
                     dbDirty = false;
-                    dbStatus('Another computer changed the data. Loading the latest version...');
+                    stashLocalBackup(snapshot, 'Unsaved changes from a sync conflict');
+                    dbStatus('Sync conflict — loading the latest data...');
                     await loadFromServer(false);
                     notify(
-                        'The data was changed from another computer. ' +
-                        'The latest server data has been loaded. ' +
-                        'Please check your changes before editing again.'
+                        'The data was changed from another computer. The latest server data has been loaded. ' +
+                        'Your unsaved changes were kept locally — open Home to download or restore them.'
                     );
                     return false;
                 }
@@ -866,11 +886,17 @@ async function saveToServer() {
                     dbVersion = Number(dbVersion || 0) + 1;
                 }
             }
+            clearTimeout(retryTimer);
             dbStatus('All changes saved to server at ' + new Date().toLocaleTimeString());
             return true;
         } catch (error) {
             console.error(error);
-            dbStatus('Save failed. Check your internet connection.');
+            dbDirty = true;
+            dbStatus('Save failed. Check your internet connection. Retrying...');
+            clearTimeout(retryTimer);
+            retryTimer = setTimeout(() => {
+                if (dbDirty && dbLoaded && !dbSaving) saveToServer();
+            }, 12000);
             return false;
         } finally {
             dbSaving = false;
@@ -885,6 +911,71 @@ async function manualSave() {
     if (success) {
         notify('All changes saved to the Hostinger database!');
     }
+}
+async function reloadServer() {
+    if (dbDirty && !(await askConfirm(
+        'You have unsaved changes on this computer. Reload from the server and discard them?',
+        'Reload', true))) return;
+    loadFromServer(true);
+}
+window.addEventListener('online', () => {
+    if (dbDirty && dbLoaded && !dbSaving) saveToServer();
+});
+/* =========================================================
+   LOCAL SAFETY BACKUP (sync conflicts / pre-import)
+   ========================================================= */
+const LOCAL_BACKUP_KEY = 'htf-local-backup';
+function stashLocalBackup(data, note) {
+    try {
+        localStorage.setItem(LOCAL_BACKUP_KEY, JSON.stringify({
+            t: Date.now(),
+            note: note || '',
+            data: data
+        }));
+    } catch (e) {
+        console.warn('Local backup could not be stored', e);
+    }
+}
+function getLocalBackup() {
+    try {
+        const x = JSON.parse(localStorage.getItem(LOCAL_BACKUP_KEY) || 'null');
+        return x && x.data ? x : null;
+    } catch (e) {
+        return null;
+    }
+}
+function clearLocalBackup() {
+    try { localStorage.removeItem(LOCAL_BACKUP_KEY); } catch (e) {}
+}
+function downloadLocalBackup() {
+    const c = getLocalBackup();
+    if (!c) return;
+    downloadJSON(c.data, 'TeaFactory-backup-' + new Date(c.t).toISOString().slice(0,19).replace(/[:T]/g,'-') + '.json');
+}
+async function restoreLocalBackup() {
+    const c = getLocalBackup();
+    if (!c) return;
+    if (!(await askConfirm('Restore this local backup? It will replace the current server data.', 'Restore', false))) return;
+    D = normaliseData(c.data);
+    dbDirty = true;
+    const ok = await saveToServer();
+    if (ok) {
+        clearLocalBackup();
+        go(cur);
+        notify('Local backup restored and saved to the server.');
+    }
+}
+function localBackupCard() {
+    const c = getLocalBackup();
+    if (!c) return '';
+    const when = new Date(c.t).toLocaleString('en-IN');
+    return `<div class="card">
+        <h3>Local backup — ${esc(c.note || 'unsaved data')}</h3>
+        <p class="mu">Saved on this computer at ${esc(when)}. It was kept automatically so nothing is lost.</p>
+        <button type="button" class="p" onclick="downloadLocalBackup()">Download backup</button>
+        <button type="button" class="p" onclick="restoreLocalBackup()">Restore these changes</button>
+        <button type="button" class="gh" onclick="clearLocalBackup();go('Home')">Dismiss</button>
+    </div>`;
 }
 /* =========================================================
    APP DATA AND CALCULATIONS
@@ -906,15 +997,27 @@ const dmy = d => d && d.length >= 10
     : (d || '');
 const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 let D = defaultData();
-const n = v => parseFloat(v) || 0;
+const n = v => {
+    if (typeof v === 'number') return isFinite(v) ? v : 0;
+    const x = parseFloat(String(v ?? '').replace(/[₹,\s]/g,''));
+    return isFinite(x) ? x : 0;
+};
+const normName = v => String(v ?? '').trim().replace(/\s+/g,' ').toUpperCase();
 const f = (v,d=2) =>
     (Math.round(v*10**d)/10**d).toLocaleString('en-IN',{maximumFractionDigits:d});
 const m2 = v =>
     (Math.round(v*100)/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
 const DAY_HOURS = 8;
+const WORKER_RATE = 55;
+const MAXAMT = 1000000;
+const wRate = r => {
+    const x = n(r && r.rate);
+    return x > 0 ? x : WORKER_RATE;
+};
 const hrs = r => {
+    const dh = n(r.dayH) > 0 ? n(r.dayH) : DAY_HOURS;
     if (r.days !== undefined || r.ot !== undefined) {
-        return Math.max(0, n(r.days) * DAY_HOURS + n(r.ot));
+        return Math.max(0, n(r.days) * dh + n(r.ot));
     }
     if (!r.start || !r.end) return 0;
     let a = r.start.split(':');
@@ -923,11 +1026,13 @@ const hrs = r => {
     if (h < 0) h += 24;
     return Math.max(0, h - n(r.brk));
 };
-const WORKER_RATE = 55;
-const MAXAMT = 1000000;
 const BAGS = ['HD Premium','Harihara Tea'];
 const sum = (a,fn) => a.reduce((s,r)=>s+fn(r),0);
 const prefersReducedMotion = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+const ebOpening = () => {
+    if (D.eb.length) return D.eb[D.eb.length-1].close;
+    return (D.ebBase === '' || D.ebBase == null) ? 19167.83 : n(D.ebBase);
+};
 const sec = {
 leaf:{
     t:'Green leaf',k:'leaf',
@@ -942,7 +1047,7 @@ fire:{
 work:{
     t:'Worker hours',k:'work',
     F:[['d','Date','date'],['name','Worker','wsel'],['days','No. of days','number'],['ot','OT hours','number']],
-    C:[['Total hours',r=>f(hrs(r))],['Amount ₹',r=>f(hrs(r)*WORKER_RATE)]]
+    C:[['Total hours',r=>f(hrs(r))],['Amount ₹',r=>f(hrs(r)*wRate(r))]]
 },
 pay:{
     t:'Worker weekly payment',k:'pay',
@@ -1022,7 +1127,7 @@ function form(s,extra='') {
         }
         let v = t==='date' ? SD() :
             (s.k==='eb'&&k==='open'
-                ? (D.eb.length ? D.eb[D.eb.length-1].close : 19167.83)
+                ? ebOpening()
                 : (s.k==='work'&&k==='days' ? '1' : ''));
         return `<label>${l}<input id="${id}" type="${t}" ${t==='number'?'step="any"':''} value="${esc(v)}"></label>`;
     };
@@ -1049,6 +1154,10 @@ function add(e,k) {
         notify('Please fill in all required fields.');
         return;
     }
+    const neg = s.F.find(([fld,lbl,ty]) => ty === 'number' && n(r[fld]) < 0);
+    if (neg) { notify('Values cannot be negative.'); return; }
+    const over = s.F.find(([fld,lbl]) => lbl.includes('₹') && n(r[fld]) > MAXAMT);
+    if (over) { notify('Maximum allowed per entry is ₹10,00,000'); return; }
     if (k==='work' && !n(r.days) && !n(r.ot)) {
         notify('Enter the number of days or OT hours.');
         return;
@@ -1062,6 +1171,10 @@ function add(e,k) {
             notify('Salary updated for ' + r.name + '.');
             return;
         }
+    }
+    if (k==='work') {
+        r.rate = WORKER_RATE;
+        r.dayH = DAY_HOURS;
     }
     D[k].push(r);
     save();
@@ -1090,7 +1203,7 @@ function table(s,rows) {
             if (x[2] === 'date' && s.k === 'leaf') {
                 return `<td><input class="date-edit" type="date" aria-label="Change green leaf entry date" value="${esc(r[x[0]] || '')}" onchange="setEntryDate('${s.k}',${i},this.value)"></td>`;
             }
-            return `<td>${x[2]==='date'?dm(r[x[0]]):esc(r[x[0]]??'')}</td>`;
+            return `<td>${x[2]==='date'?esc(dm(r[x[0]])):esc(r[x[0]]??'')}</td>`;
         }).join('')}${s.C.map(c=>`<td>${c[1](r)}</td>`).join('')}<td><button class="del" onclick="del('${s.k}',${i})">Delete</button></td></tr>`;
     }
     return `<div class="tw"><table>
@@ -1105,7 +1218,7 @@ function leafDay(d) {
     return sum(D.leaf.filter(r=>r.d===d),r=>n(r.kg));
 }
 function madeTeaAll() {
-    return sum(D.leaf,r=>n(r.kg))/4;
+    return Math.round(sum(D.leaf,r=>n(r.kg))/4*100)/100;
 }
 function teaStock() {
     return n(D.oldStock)+madeTeaAll()-sum(D.disp,r=>n(r.kg));
@@ -1122,7 +1235,7 @@ function historyBlock() {
     for (let i = idx.length-1; i >= 0; i--) {
         const r = idx[i];
         rows += `<tr>
-            <td>${dm(r.d)}</td>
+            <td>${esc(dm(r.d))}</td>
             <td>${esc(r.start || '')}</td>
             <td>${esc(r.end || '')}</td>
             <td>${esc(r.leaf || '')}</td>
@@ -1152,7 +1265,7 @@ function historyBlock() {
             <button class="p">Add</button>
         </form>
         <div class="tw">
-            <table>
+            <table class="hist-tbl">
                 <tr>
                     <th rowspan="2">Date</th>
                     <th rowspan="2">Company start</th>
@@ -1237,7 +1350,7 @@ function accTable(k) {
     let out = '';
     for (let i = arr.length-1; i >= 0; i--) {
         const r = arr[i];
-        out += `<tr><td>${dm(r.d)}</td><td class="money ${isDr?'dr':'cr'}">₹${f(n(r.amt))}</td>${isDr?`<td class="reason-cell">${esc(r.reason)}</td>`:''}<td><button class="del" onclick="del('${k}',${i})">Delete</button></td></tr>`;
+        out += `<tr><td>${esc(dm(r.d))}</td><td class="money ${isDr?'dr':'cr'}">₹${f(n(r.amt))}</td>${isDr?`<td class="reason-cell">${esc(r.reason)}</td>`:''}<td><button class="del" onclick="del('${k}',${i})">Delete</button></td></tr>`;
     }
     return `<div class="tw"><table><tr><th>Date</th><th>${isDr?'Debit':'Credit'} ₹</th>${isDr?'<th>Reason</th>':''}<th></th></tr>${out}</table></div>`;
 }
@@ -1305,6 +1418,12 @@ function accSummary(a,b) {
         else if (x.d <= b) { cnt++; if (x.t==='cr') cr += x.amt; else dr += x.amt; }
     }
     return {open,cr,dr,cnt,close:open+cr-dr};
+}
+function accCheck() {
+    const tc = sum(D.cr,r=>n(r.amt));
+    const td = sum(D.dr,r=>n(r.amt));
+    const s = accSummary('0000-01-01','9999-12-31');
+    return Math.round(((tc-td) - (s.cr - s.dr))*100)/100;
 }
 function accSumHtml(a,b) {
     if (!a || !b) return '<p class="mu">Choose both dates.</p>';
@@ -1380,7 +1499,7 @@ function accPrint() {
         cnt++;
         if (x.t === 'cr') { bal += x.amt; cr += x.amt; } else { bal -= x.amt; dr += x.amt; }
         rows.push(`<tr>
-            <td class="num">${dmy(x.d)}</td>
+            <td class="num">${esc(dmy(x.d))}</td>
             <td>${x.t==='cr'?'Credit':'Debit'}</td>
             <td class="pd">${x.t==='cr'?'Money added':(esc(x.reason)||'—')}</td>
             <td class="num pr-cr">${x.t==='cr'?m2(x.amt):''}</td>
@@ -1395,7 +1514,7 @@ function accPrint() {
             <img src="/icon.png" alt="" onerror="this.style.display='none'">
             <div><h1>Harihara Tea Factory</h1><p>Accounts statement</p></div>
         </div>
-        <div class="pr-meta">Period: <b>${dmy(a)} – ${dmy(b)}</b><br>Generated: ${esc(gen)}</div>
+        <div class="pr-meta">Period: <b>${esc(dmy(a))} – ${esc(dmy(b))}</b><br>Generated: ${esc(gen)}</div>
     </div>
     <div class="pr-sum">
         <div><small>Opening balance</small><b>₹ ${m2(open)}</b></div>
@@ -1406,7 +1525,7 @@ function accPrint() {
     <table class="pr-table">
         <thead><tr><th>Date</th><th>Type</th><th>Reason / particulars</th><th class="num">Credit ₹</th><th class="num">Debit ₹</th><th class="num">Balance ₹</th></tr></thead>
         <tbody>
-            <tr class="pr-open"><td class="num">${dmy(a)}</td><td></td><td>Opening balance</td><td></td><td></td><td class="num">${m2(open)}</td></tr>
+            <tr class="pr-open"><td class="num">${esc(dmy(a))}</td><td></td><td>Opening balance</td><td></td><td></td><td class="num">${m2(open)}</td></tr>
             ${rows.length ? rows.join('') : '<tr><td colspan="6" class="pr-empty">No transactions in this period.</td></tr>'}
         </tbody>
         <tfoot><tr><td colspan="3">Totals (${cnt} transaction${cnt===1?'':'s'})</td><td class="num">${m2(cr)}</td><td class="num">${m2(dr)}</td><td class="num">${m2(close)}</td></tr></tfoot>
@@ -1427,11 +1546,11 @@ window.addEventListener('afterprint',() => {
 const pages = {
 Home() {
     const l = leafDay(SD());
-    return `
+    return `${localBackupCard()}
     <div class="card">
         <h3>Working date</h3>
-        <label>Date<input type="date" value="${SD()}" onchange="D.selDate=this.value;save();go('Home')"></label>
-        <p class="mu">Selected: <b>${dm(SD())}</b> (DDMMYY). This date is used in every tab until you change it here.</p>
+        <label>Date<input type="date" value="${esc(SD())}" onchange="D.selDate=this.value;save();go('Home')"></label>
+        <p class="mu">Selected: <b>${esc(dm(SD()))}</b> (DDMMYY). This date is used in every tab until you change it here.</p>
     </div>
     ${supCard()}
     <div class="grid">
@@ -1448,7 +1567,7 @@ Home() {
         <p class="mu">Your factory data is stored centrally in the Hostinger MySQL database. Changes are automatically saved and shared with other logged-in computers.</p>
         <p id="dbStatus">Connecting...</p>
         <button class="p" onclick="manualSave()">Save now</button>
-        <button class="p" onclick="loadFromServer(true)">Reload server data</button>
+        <button class="p" onclick="reloadServer()">Reload server data</button>
     </div>
     <div class="card">
         <h3>Excel file</h3>
@@ -1491,21 +1610,27 @@ Bags() {
 },
 'Tea stock'() {
     return `<div class="card"><h3>Old stock</h3>
-    <label>Old stock (kg)<input type="number" step="any" value="${D.oldStock}" onchange="D.oldStock=this.value;save();go('Tea stock')"></label>
+    <label>Old stock (kg)<input type="number" step="any" value="${esc(D.oldStock)}" onchange="setSetting('oldStock',this.value,'Tea stock')"></label>
     <p class="mu">Made tea so far: ${f(madeTeaAll())} kg · Available: <b>${f(teaStock())} kg</b></p></div>`+
     block('disp')+
     `<div class="card"><h3>Dispatch by bag mark</h3>${BAGS.map(b=>`<div>${b}: <b>${f(sum(D.disp.filter(r=>r.mark===b),r=>n(r.kg)))} kg</b></div>`).join('')}</div>`;
 },
 'Tea waste'() {
     const m = T().slice(0,7);
+    const base = (D.wasteBase === '' || D.wasteBase == null) ? 1909 : n(D.wasteBase);
     const prior = sum(D.waste.filter(r=>(r.d||'').slice(0,7)<m),r=>n(r.kg));
     const current = sum(D.waste.filter(r=>(r.d||'').slice(0,7)===m),r=>n(r.kg));
-    const op = 1909+prior;
-    return `<div class="grid">${stat('Opening (kg)',f(op))}${stat('Generated this month (kg)',f(current))}${stat('Next month opening (kg)',f(op+current))}</div>`+block('waste');
+    const op = base+prior;
+    return `<div class="grid">${stat('Opening (kg)',f(op))}${stat('Generated this month (kg)',f(current))}${stat('Next month opening (kg)',f(op+current))}</div>`+block('waste')+
+    `<div class="card"><h3>Opening base</h3>
+    <label>Tea waste opening base (kg)<input type="number" step="any" value="${esc(D.wasteBase ?? 1909)}" onchange="setSetting('wasteBase',this.value,'Tea waste')"></label>
+    <p class="mu">Starting stock before the first recorded month. Change only if the physical opening stock is different.</p></div>`;
 },
 EB() {
     const l = D.eb[D.eb.length-1];
-    return (l?`<div class="grid">${stat('Total used (units)',f(n(l.close)-n(l.open)))}${stat('Bill amount ₹',f(ebAmt(l)))}${stat('Next opening',l.close)}</div>`:'')+block('eb');
+    return (l?`<div class="grid">${stat('Total used (units)',f(n(l.close)-n(l.open)))}${stat('Bill amount ₹',f(ebAmt(l)))}${stat('Next opening',l.close)}</div>`:'')+block('eb')+
+    `<div class="card"><h3>Initial EB opening</h3>
+    <label>Opening units (used when no readings exist)<input type="number" step="any" value="${esc(D.ebBase ?? 19167.83)}" onchange="setSetting('ebBase',this.value,'EB')"></label></div>`;
 },
 Service() {
     return block('svc')+`<div class="card">Total: <b>₹${f(sum(D.svc,r=>n(r.cost)))}</b></div>`;
@@ -1519,7 +1644,13 @@ History() {
 Accounts() {
     const tc = sum(D.cr,r=>n(r.amt));
     const tdb = sum(D.dr,r=>n(r.amt));
+    const diff = accCheck();
+    const chk = Math.abs(diff) < 0.005
+        ? '<b style="color:#7ee8a0">OK — difference ₹0.00</b>'
+        : '<b style="color:#ff9d92">difference ₹' + f(diff) + '</b>';
     return `<div class="grid">${stat('Total credit ₹',f(tc))}${stat('Total debit ₹',f(tdb))}${stat('Balance ₹',f(tc-tdb))}</div>`
+        + `<div class="card"><h3>Ledger check</h3>
+           <p class="mu">Credit − debit balance: <b>₹${f(tc-tdb)}</b> · Recalculated from all entries: ${chk}</p></div>`
         + creditCard() + debitCard() + reportCard();
 },
 Report() {
@@ -1542,10 +1673,12 @@ Report() {
         return stat('Units used',f(sum(E,r=>n(r.close)-n(r.open))))+
             stat('Bill ₹',f(sum(E,ebAmt)));
     })+
-    rbox('lab','Labour',(a,b)=>
-        stat('Hours',f(sum(D.work.filter(I(a,b)),hrs)))+
-        stat('Paid ₹',f(sum(D.pay.filter(I(a,b)),r=>n(r.amt))))
-    );
+    rbox('lab','Labour',(a,b)=>{
+        const W=D.work.filter(I(a,b));
+        return stat('Hours',f(sum(W,hrs)))+
+            stat('Wages ₹',f(sum(W,r=>hrs(r)*wRate(r))))+
+            stat('Paid ₹',f(sum(D.pay.filter(I(a,b)),r=>n(r.amt))));
+    });
 }
 };
 const SH = {
@@ -1593,6 +1726,27 @@ const COL = ['#2f6b3a','#e0a030','#3b7dd8','#c0504d','#8e5bb5','#2aa198','#d2691
 /* =========================================================
    EXCEL IMPORT AND EXPORT
    ========================================================= */
+const LIB_URL = {
+    XLSX:'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',
+    ExcelJS:'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js'
+};
+const libPromises = {};
+function loadLib(name) {
+    if (window[name]) return Promise.resolve();
+    if (libPromises[name]) return libPromises[name];
+    libPromises[name] = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = LIB_URL[name];
+        s.async = true;
+        s.onload = () => resolve();
+        s.onerror = () => {
+            libPromises[name] = null;
+            reject(new Error('Could not load ' + name));
+        };
+        document.head.appendChild(s);
+    });
+    return libPromises[name];
+}
 function wbBuild() {
     const wb = XLSX.utils.book_new();
     for (const k in SH) {
@@ -1611,6 +1765,8 @@ function wbBuild() {
     XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet([
         {key:'suppliers',value:JSON.stringify(D.suppliers)},
         {key:'oldStock',value:D.oldStock},
+        {key:'wasteBase',value:D.wasteBase},
+        {key:'ebBase',value:D.ebBase},
         {key:'rem',value:JSON.stringify(D.rem)},
         {key:'price',value:JSON.stringify(D.price)},
         {key:'fsup',value:JSON.stringify(D.fsup)},
@@ -1637,46 +1793,132 @@ function wbBuild() {
     ),'Suppliers');
     return wb;
 }
-function downloadExcel() {
-    if (!window.XLSX) return notify('Excel library did not load. Check your internet connection.');
+async function downloadExcel() {
+    try { await loadLib('XLSX'); }
+    catch (e) { return notify('Excel library did not load. Check your internet connection.'); }
     XLSX.writeFile(wbBuild(),'TeaFactory.xlsx');
 }
-/* Green leaf month: TWO sheets.
-   Dashboard : supplier dropdown + key numbers + supplier summary + daily view.
-   Data      : dates down column A, suppliers across row 1, weight where they cross.
-   Only suppliers who actually contributed positive kg in the selected month are included. */
-async function downloadLeafMonth() {
-    if (!window.ExcelJS) return notify('ExcelJS did not load. Check your internet connection.');
+/* ---------- shared monthly dashboard builder ---------- */
+const MONTH_CFG = {
+    leaf: {
+        recKey:'leaf', masterKey:'suppliers', nameField:'sup',
+        title:'HARIHARA TEA FACTORY · GREEN LEAF',
+        unitLabel:'kg', nameWord:'supplier', nameLabel:'Supplier',
+        totalKeyLabel:'Total green leaf (kg)',
+        totalLabel:'Total kg',
+        activeLabel:'Active days (delivered)',
+        selHead:'Selected kg', allHead:'All suppliers kg',
+        extraLabel:'Made tea 4:1 (kg)', extraMode:'madeTea',
+        valueOf:r=>n(r.kg),
+        file:'GreenLeaf-Dashboard',
+        noneMsg:m=>'No supplier gave leaf in '+m+'.',
+        doneMsg:(k,m)=>'Dashboard downloaded — '+k+' supplier'+(k===1?'':'s')+' with leaf in '+m+'.'
+    },
+    fire: {
+        recKey:'fire', masterKey:'fsup', nameField:'sup',
+        title:'HARIHARA TEA FACTORY · FIREWOOD',
+        unitLabel:'kg', nameWord:'supplier', nameLabel:'Supplier',
+        totalKeyLabel:'Total firewood (kg)',
+        totalLabel:'Total kg',
+        activeLabel:'Active days (delivered)',
+        selHead:'Selected kg', allHead:'All suppliers kg',
+        extraLabel:'Total amount (₹)', extraMode:'amount',
+        valueOf:r=>fNet(r),
+        amountOf:r=>fAmt(r),
+        file:'Firewood-Dashboard',
+        noneMsg:m=>'No firewood delivered in '+m+'.',
+        doneMsg:(k,m)=>'Firewood dashboard downloaded — '+k+' supplier'+(k===1?'':'s')+' with firewood in '+m+'.'
+    },
+    work: {
+        recKey:'work', masterKey:'workers', nameField:'name',
+        title:'HARIHARA TEA FACTORY · WORKER HOURS',
+        unitLabel:'hours', nameWord:'worker', nameLabel:'Worker',
+        totalKeyLabel:'Total hours',
+        totalLabel:'Total hours',
+        activeLabel:'Active days (worked)',
+        selHead:'Selected hours', allHead:'All workers hours',
+        extraLabel:'Total wages (₹)', extraMode:'amount',
+        valueOf:r=>hrs(r),
+        amountOf:r=>hrs(r)*wRate(r),
+        file:'Workers-Dashboard',
+        noneMsg:m=>'No worker hours recorded in '+m+'.',
+        doneMsg:(k,m)=>'Workers dashboard downloaded — '+k+' worker'+(k===1?'':'s')+' with hours in '+m+'.'
+    }
+};
+async function askMonthFor() {
     const ym = await askText('Month (YYYY-MM)', SD().slice(0,7));
-    if (!ym || !/^\d{4}-\d{2}$/.test(ym.trim())) return notify('Enter the month like 2026-11');
+    if (!ym) return null;
     const m = ym.trim();
+    if (!/^\d{4}-\d{2}$/.test(m)) { notify('Enter the month like 2026-11'); return null; }
     const [y, mo] = m.split('-').map(Number);
-    if (mo < 1 || mo > 12) return notify('Enter the month like 2026-11');
+    if (mo < 1 || mo > 12) { notify('Enter the month like 2026-11'); return null; }
+    return m;
+}
+async function buildMonthWorkbook(kind, m) {
+    const cfg = MONTH_CFG[kind];
+    const [y, mo] = m.split('-').map(Number);
     const days = new Date(y, mo, 0).getDate();
     const monthName = new Date(Date.UTC(y, mo-1, 1))
         .toLocaleDateString('en-IN', {month:'long', year:'numeric', timeZone:'UTC'});
-    /* only suppliers who actually gave leaf this month (monthly kg total > 0) */
-    const monthKg = new Map();
-    D.leaf.forEach(r=>{
-        if (r.d && r.d.slice(0,7)===m && r.sup) {
-            monthKg.set(r.sup, (monthKg.get(r.sup)||0) + n(r.kg));
+    const norm = normName;
+    const recs = (D[cfg.recKey] || []).filter(r => r && r.d && String(r.d).slice(0,7) === m);
+
+    /* monthly totals per name (trimmed + case-insensitive) */
+    const totals = new Map();
+    const amtTotals = new Map();
+    recs.forEach(r => {
+        const k = norm(r[cfg.nameField]);
+        if (!k) return;
+        const v = cfg.valueOf(r);
+        if (isFinite(v)) totals.set(k, (totals.get(k) || 0) + v);
+        const a = cfg.amountOf ? cfg.amountOf(r) : 0;
+        if (isFinite(a)) amtTotals.set(k, (amtTotals.get(k) || 0) + a);
+    });
+    const names = [], keys = [];
+    (D[cfg.masterKey] || []).forEach(s => {
+        const k = norm(s);
+        if (k && (totals.get(k) || 0) > 0 && !keys.includes(k)) {
+            keys.push(k);
+            names.push(String(s).trim());
         }
     });
-    const sups = [];
-    /* keep the D.suppliers order for known names that had leaf this month */
-    D.suppliers.forEach(s=>{
-        if ((monthKg.get(s)||0) > 0) sups.push(s);
+    recs.forEach(r => {
+        const k = norm(r[cfg.nameField]);
+        if (k && (totals.get(k) || 0) > 0 && !keys.includes(k)) {
+            keys.push(k);
+            names.push(String(r[cfg.nameField]).trim());
+        }
     });
-    /* add any supplier that appears only in this month's records */
-    D.leaf.forEach(r=>{
-        if (r.d && r.d.slice(0,7)===m && r.sup
-            && (monthKg.get(r.sup)||0) > 0
-            && !sups.includes(r.sup)) sups.push(r.sup);
+    const nS = names.length;
+    if (!nS) return notify(cfg.noneMsg(m));
+
+    /* daily grid */
+    const cellMap = new Map();
+    recs.forEach(r => {
+        const k = norm(r[cfg.nameField]);
+        if (!k) return;
+        const v = cfg.valueOf(r);
+        if (!isFinite(v) || v === 0) return;
+        const key = String(r.d) + '|' + k;
+        cellMap.set(key, (cellMap.get(key) || 0) + v);
     });
-    const nS = sups.length;
-    if (!nS) return notify('No supplier gave leaf in ' + m + '.');
+    const grid = [], dayTot = [], supTot = names.map(() => 0);
+    for (let d = 1; d <= days; d++) {
+        const ds = m + '-' + String(d).padStart(2, '0');
+        const row = keys.map(k => cellMap.get(ds + '|' + k) || 0);
+        row.forEach((v, i) => { supTot[i] += v; });
+        grid.push(row);
+        dayTot.push(sum(row, v => v));
+    }
+    const grand = sum(dayTot, v => v);
+    const nameAmt = keys.map(k => amtTotals.get(k) || 0);
+    const grandAmt = sum(nameAmt, v => v);
+    const activeAll = dayTot.filter(v => v > 0).length;
+    const bestKg = Math.max(0, ...dayTot);
+    const bestIdx = bestKg > 0 ? dayTot.indexOf(bestKg) : -1;
+    const maxSup = Math.max(0, ...supTot);
+
     try {
-        /* ---------- helpers & colours ---------- */
         const L = c => { let s=''; while (c>0) { const k=(c-1)%26; s=String.fromCharCode(65+k)+s; c=Math.floor((c-1)/26); } return s; };
         const GREEN='FF14532D', MID='FF1F8A52', SOFT='FFE3F3E8', PALE='FFF4FAF6', GOLD='FFFFF1C2', WHITE='FFFFFFFF', GREY='FF5F7566';
         const solid = argb => ({type:'pattern', pattern:'solid', fgColor:{argb}});
@@ -1687,24 +1929,11 @@ async function downloadLeafMonth() {
             for (let r=r1; r<=r2; r++) for (let c=c1; c<=c2; c++) ws.getCell(r,c).fill = solid(argb);
         };
         const serial = d => Date.UTC(y, mo-1, d)/86400000 + 25569;
-        /* ---------- numbers (also used as cached values) ---------- */
-        const grid = [], dayTot = [], supTot = sups.map(()=>0);
-        for (let d=1; d<=days; d++) {
-            const ds = m+'-'+String(d).padStart(2,'0');
-            const row = sups.map(s=>sum(D.leaf.filter(x=>x.sup===s && x.d===ds), x=>n(x.kg)));
-            row.forEach((v,i)=>{ supTot[i] += v; });
-            grid.push(row);
-            dayTot.push(sum(row, v=>v));
-        }
-        const grand = sum(dayTot, v=>v);
-        const activeAll = dayTot.filter(v=>v>0).length;
-        const bestKg = Math.max(0, ...dayTot);
-        const bestIdx = bestKg > 0 ? dayTot.indexOf(bestKg) : -1;
-        const maxSup = Math.max(0, ...supTot);
-        /* ---------- layout of the Data sheet ---------- */
-        const totC = 2+nS;
-        const lastSup = L(1+nS), totCol = L(totC);
-        const lastR = days+1, totR = days+2;
+
+        const totC = 2 + nS;
+        const lastSup = L(1 + nS), totCol = L(totC);
+        const lastR = days + 1, totR = days + 2;
+
         const wb = new ExcelJS.Workbook();
         wb.creator = 'Harihara Tea Factory';
         wb.calcProperties.fullCalcOnLoad = true;
@@ -1716,10 +1945,9 @@ async function downloadLeafMonth() {
             views:[{state:'frozen', xSplit:1, ySplit:1, showGridLines:false}],
             properties:{tabColor:{argb:'FFE0A030'}}
         });
-        /* =====================================================
-           DATA SHEET
-           ===================================================== */
-        ['Date', ...sups, 'Total'].forEach((h,i)=>{
+
+        /* ============ DATA SHEET ============ */
+        ['Date', ...names, 'Total'].forEach((h,i)=>{
             const c = ds.getCell(1, i+1);
             c.value = h;
             c.font = {bold:true, color:{argb:WHITE}};
@@ -1734,7 +1962,7 @@ async function downloadLeafMonth() {
             dc.numFmt = 'dd-mm-yyyy';
             dc.alignment = {horizontal:'center'};
             dc.font = {bold:true, color:{argb:GREEN}};
-            sups.forEach((s,i)=>{
+            names.forEach((s,i)=>{
                 const c = ds.getCell(r, 2+i);
                 c.value = grid[d-1][i] || null;
                 c.numFmt = '#,##0.00';
@@ -1782,20 +2010,25 @@ async function downloadLeafMonth() {
             }]
         });
         ds.pageSetup = {orientation:'landscape', fitToPage:true, fitToWidth:1, fitToHeight:0};
-        /* =====================================================
-           DASHBOARD SHEET
-           ===================================================== */
+
+        /* ============ DASHBOARD SHEET ============ */
         const SELC = '$B$4';
-        const IDX = `IF(${SELC}="All suppliers",${nS+1},MATCH(${SELC},Data!$B$1:$${lastSup}$1,0))`;
+        const IDX = `IF(${SELC}="All suppliers",${nS+1},IFERROR(MATCH(${SELC},Data!$B$1:$${lastSup}$1,0),${nS+1}))`;
         const SEL = `INDEX(Data!$B$2:$${totCol}$${lastR},0,${IDX})`;
         db.getColumn(1).width = 30;
         db.getColumn(2).width = 16;
         db.getColumn(3).width = 16;
         db.getColumn(4).width = 32;
         db.getColumn(5).width = 3;
-        /* hidden dropdown list (column F) */
-        ['All suppliers', ...sups].forEach((s,i)=>{ db.getCell(2+i, 6).value = s; });
-        db.getColumn(6).hidden = true;
+
+        /* hidden dropdown list (J) + optional amount/wage table (K) */
+        ['All suppliers', ...names].forEach((s,i)=>{ db.getCell(2+i, 10).value = s; });
+        if (cfg.extraMode === 'amount') {
+            db.getCell(2, 11).value = grandAmt;
+            names.forEach((s,i)=>{ db.getCell(3+i, 11).value = nameAmt[i]; });
+        }
+        for (let c = 6; c <= 11; c++) db.getColumn(c).hidden = true;
+
         const banner = (r, text, argb, size) => {
             db.mergeCells(r, 1, r, 4);
             paint(db, r, 1, r, 4, argb);
@@ -1804,11 +2037,12 @@ async function downloadLeafMonth() {
             c.font = {bold:true, size:size||11, color:{argb:WHITE}};
             c.alignment = {vertical:'middle', indent:1};
         };
-        banner(1, 'HARIHARA TEA FACTORY · GREEN LEAF', GREEN, 14);
-        banner(2, `${monthName} · ${days} days · ${nS} supplier${nS===1?'':'s'}`, MID, 10);
+        banner(1, cfg.title, GREEN, 14);
+        banner(2, `${monthName} · ${days} days · ${nS} ${cfg.nameWord}${nS===1?'':'s'}`, MID, 10);
         db.getRow(1).height = 26;
+
         /* supplier dropdown */
-        db.getCell(4,1).value = 'SELECT SUPPLIER ▼';
+        db.getCell(4,1).value = 'SELECT ' + (cfg.nameWord === 'worker' ? 'WORKER' : 'SUPPLIER') + ' ▼';
         db.getCell(4,1).font = {bold:true, color:{argb:GREEN}};
         db.getCell(4,1).alignment = {vertical:'middle', indent:1};
         db.mergeCells(4, 2, 4, 3);
@@ -1821,23 +2055,32 @@ async function downloadLeafMonth() {
         db.getCell(4,3).border = {top:med, bottom:med, right:med};
         sel.dataValidation = {
             type:'list', allowBlank:false, showErrorMessage:true,
-            errorTitle:'Pick from the list', error:'Choose a supplier from the dropdown.',
-            formulae:[`$F$2:$F$${2+nS}`]
+            errorTitle:'Pick from the list', error:'Choose a name from the dropdown.',
+            formulae:[`$J$2:$J$${2+nS}`]
         };
         db.getCell(4,4).value = '← click the yellow cell and choose';
         db.getCell(4,4).font = {italic:true, size:9, color:{argb:GREY}};
         db.getCell(4,4).alignment = {vertical:'middle', indent:1};
         db.getRow(4).height = 22;
+
         /* key numbers */
         banner(6, 'KEY NUMBERS', MID, 10);
+        let extraFm, extraRes;
+        if (cfg.extraMode === 'madeTea') {
+            extraFm = `SUM(${SEL})/4`;
+            extraRes = grand/4;
+        } else {
+            extraFm = `IFERROR(INDEX($K$2:$K$${2+nS},MATCH(${SELC},$J$2:$J$${2+nS},0)),0)`;
+            extraRes = grandAmt;
+        }
         const kp = [
-            ['Total green leaf (kg)', `SUM(${SEL})`, grand, '#,##0.00'],
+            [cfg.totalKeyLabel, `SUM(${SEL})`, grand, '#,##0.00'],
             ['Share of the month', `IF(Data!$${totCol}$${totR}=0,0,SUM(${SEL})/Data!$${totCol}$${totR})`, grand ? 1 : 0, '0.0%'],
-            ['Active days (delivered)', `COUNTIF(${SEL},">0")`, activeAll, '0'],
-            ['Average per active day (kg)', `IFERROR(AVERAGEIF(${SEL},">0"),0)`, activeAll ? grand/activeAll : 0, '#,##0.00'],
-            ['Best day (kg)', `MAX(${SEL})`, bestKg, '#,##0.00'],
+            [cfg.activeLabel, `COUNTIF(${SEL},">0")`, activeAll, '0'],
+            [`Average per active day (${cfg.unitLabel})`, `IFERROR(AVERAGEIF(${SEL},">0"),0)`, activeAll ? grand/activeAll : 0, '#,##0.00'],
+            [`Best day (${cfg.unitLabel})`, `MAX(${SEL})`, bestKg, '#,##0.00'],
             ['Best day date', `IF(MAX(${SEL})=0,"—",INDEX(Data!$A$2:$A$${lastR},MATCH(MAX(${SEL}),${SEL},0)))`, bestIdx>=0 ? serial(bestIdx+1) : '—', 'dd-mm-yyyy'],
-            ['Made tea 4:1 (kg)', `SUM(${SEL})/4`, grand/4, '#,##0.00']
+            [cfg.extraLabel, extraFm, extraRes, '#,##0.00']
         ];
         kp.forEach(([label, fm, res, fmt], i)=>{
             const r = 7+i;
@@ -1855,10 +2098,11 @@ async function downloadLeafMonth() {
                 db.getCell(r,c).border = {bottom:thin};
             }
         });
-        /* supplier summary */
+
+        /* name summary */
         const sr0 = 17, sr1 = 16+nS, sTot = 17+nS;
-        banner(15, 'SUPPLIER SUMMARY (whole month)', MID, 10);
-        ['Supplier','Total kg','Share','Volume'].forEach((h,i)=>{
+        banner(15, cfg.nameWord === 'worker' ? 'WORKER SUMMARY (whole month)' : 'SUPPLIER SUMMARY (whole month)', MID, 10);
+        [cfg.nameLabel, cfg.totalLabel, 'Share', 'Volume'].forEach((h,i)=>{
             const c = db.getCell(16, 1+i);
             c.value = h;
             c.font = {bold:true, color:{argb:GREEN}};
@@ -1866,7 +2110,7 @@ async function downloadLeafMonth() {
             c.alignment = {horizontal:i===0?'left':'center', indent:i===0?1:0};
             c.border = {bottom:med};
         });
-        sups.forEach((s,i)=>{
+        names.forEach((s,i)=>{
             const r = sr0+i, cl = L(2+i);
             const kg = supTot[i];
             db.getCell(r, 1).value = {formula:`Data!${cl}$1`, result:s};
@@ -1900,10 +2144,11 @@ async function downloadLeafMonth() {
             cell.border = {top:med};
             cell.alignment = c===1 ? {indent:1} : {horizontal:'center'};
         }
+
         /* daily view */
         const dr0 = sTot+2, dh = dr0+1, d1 = dr0+2, dL = d1+days-1, dT = dL+1;
-        banner(dr0, 'DAILY VIEW (selected supplier)', MID, 10);
-        ['Date','Selected kg','All suppliers kg','Volume'].forEach((h,i)=>{
+        banner(dr0, 'DAILY VIEW (selected ' + cfg.nameWord + ')', MID, 10);
+        ['Date', cfg.selHead, cfg.allHead, 'Volume'].forEach((h,i)=>{
             const c = db.getCell(dh, 1+i);
             c.value = h;
             c.font = {bold:true, color:{argb:GREEN}};
@@ -1949,6 +2194,7 @@ async function downloadLeafMonth() {
             cell.border = {top:med};
             cell.alignment = c===1 ? {indent:1} : {horizontal:'center'};
         }
+
         /* conditional formatting (Dashboard) */
         db.addConditionalFormatting({
             ref:`A${sr0}:D${sr1}`,
@@ -1971,92 +2217,133 @@ async function downloadLeafMonth() {
             }]
         });
         db.pageSetup = {orientation:'portrait', fitToPage:true, fitToWidth:1, fitToHeight:0};
+
         /* ---------- download ---------- */
         const buf = await wb.xlsx.writeBuffer();
         const blob = new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'GreenLeaf-Dashboard-'+m+'.xlsx';
+        a.download = cfg.file + '-' + m + '.xlsx';
         document.body.appendChild(a);
         a.click();
         a.remove();
         setTimeout(()=>URL.revokeObjectURL(url), 1500);
-        notify('Dashboard downloaded — ' + nS + ' supplier' + (nS===1?'':'s') + ' with leaf in ' + m + '.');
+        notify(cfg.doneMsg(nS, m));
     } catch(e) {
         console.error(e);
         notify('Could not build the dashboard file.');
     }
 }
-function importXls(file,q) {
+async function downloadMonthDash(kind) {
+    const m = await askMonthFor();
+    if (!m) return;
+    try { await loadLib('ExcelJS'); }
+    catch (e) { return notify('ExcelJS did not load. Check your internet connection.'); }
+    await buildMonthWorkbook(kind, m);
+}
+async function downloadLeafMonth() { return downloadMonthDash('leaf'); }
+async function downloadFireMonth() { return downloadMonthDash('fire'); }
+async function downloadWorkMonth() { return downloadMonthDash('work'); }
+async function importXls(file, q) {
     if (!file) return;
-    const r = new FileReader();
-    r.onload = async () => {
-        try {
-            const wb = XLSX.read(r.result,{type:'array'});
-            for (const k in SH) {
-                const ws = wb.Sheets[SH[k]] || (k === 'notes' ? wb.Sheets['Note'] : null);
-                if (!ws) continue;
-                D[k] = XLSX.utils.sheet_to_json(ws,{defval:''})
-                    .filter(o=>Object.keys(o).length)
-                    .map(o=>{
-                        const x={};
-                        sec[k].F.forEach(([f,l])=>{
-                            let val = o[l];
-                            if (k === 'notes' && f === 'bd' && (val === undefined || val === '')) {
-                                val = o['Breakdown'];
-                            }
-                            x[f]=String(val??'');
-                        });
-                        return x;
+    try { await loadLib('XLSX'); }
+    catch (e) { return notify('Excel library did not load. Check your internet connection.'); }
+    try {
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, {type:'array'});
+        const next = JSON.parse(JSON.stringify(D));
+        const counts = [];
+        let badSheet = null;
+        for (const k in SH) {
+            const ws = wb.Sheets[SH[k]] || (k === 'notes' ? wb.Sheets['Note'] : null);
+            if (!ws) continue;
+            const rows = XLSX.utils.sheet_to_json(ws, {defval:''});
+            if (!rows.length) { next[k] = []; counts.push([SH[k], 0]); continue; }
+            const headers = Object.keys(rows[0] || {});
+            const labels = sec[k].F.map(x => x[1]);
+            const matched = labels.filter(l => headers.includes(l)).length;
+            if (!matched) { badSheet = SH[k]; break; }
+            next[k] = rows
+                .filter(o => Object.keys(o).some(h => String(o[h] ?? '').trim() !== ''))
+                .map(o => {
+                    const x = {};
+                    sec[k].F.forEach(([fl, lb]) => {
+                        let val = o[lb];
+                        if (k === 'notes' && fl === 'bd' && (val === undefined || val === '')) {
+                            val = o['Breakdown'];
+                        }
+                        x[fl] = String(val ?? '');
                     });
-            }
-            const st = wb.Sheets.Settings;
-            if (st) {
-                XLSX.utils.sheet_to_json(st).forEach(o=>{
-                    try {
-                        if(o.key==='suppliers')D.suppliers=JSON.parse(o.value);
-                        if(o.key==='oldStock')D.oldStock=o.value;
-                        if(o.key==='rem')D.rem=JSON.parse(o.value);
-                        if(o.key==='price')D.price=JSON.parse(o.value);
-                        if(o.key==='fsup')D.fsup=JSON.parse(o.value);
-                        if(o.key==='fprice')D.fprice=JSON.parse(o.value);
-                        if(o.key==='ftypes')D.ftypes=JSON.parse(o.value);
-                        if(o.key==='workers')D.workers=JSON.parse(o.value);
-                        if(o.key==='staffNames')D.staffNames=JSON.parse(o.value);
-                        if(o.key==='selDate'&&o.value)D.selDate=o.value;
-                    } catch(e) {}
+                    return x;
                 });
-            }
-            if (!Array.isArray(D.staffNames)) D.staffNames = [];
-            (D.staff||[]).forEach(s=>{
-                if (s.name && !D.staffNames.includes(s.name)) D.staffNames.push(s.name);
-            });
-            D = normaliseData(D);
-            dbDirty = true;
-            const success = await saveToServer();
-            go(cur);
-            if (success && !q) {
-                notify('Excel data imported and saved to the server.');
-            }
-        } catch(e) {
-            console.error(e);
-            notify('Could not read this Excel file.');
+            counts.push([SH[k], next[k].length]);
         }
-    };
-    r.readAsArrayBuffer(file);
+        if (badSheet) {
+            return notify('Import cancelled — the sheet "' + badSheet + '" does not match the expected columns.');
+        }
+        const totalRows = sum(counts, x => x[1]);
+        if (!totalRows) return notify('No data rows found in this workbook.');
+        const summary = counts.filter(x => x[1] > 0).map(([s, c]) => s + ': ' + c).join(' · ');
+        const ok = await askConfirm(
+            'Import ' + totalRows + ' row' + (totalRows === 1 ? '' : 's') + ' from this workbook?\n' +
+            summary + '\n\nThis replaces the current records on the server.',
+            'Import', false
+        );
+        if (!ok) return;
+        const prev = JSON.parse(JSON.stringify(D));
+        stashLocalBackup(prev, 'Data before Excel import');
+        const st = wb.Sheets.Settings;
+        if (st) {
+            XLSX.utils.sheet_to_json(st).forEach(o => {
+                try {
+                    if (o.key === 'suppliers') next.suppliers = JSON.parse(o.value);
+                    if (o.key === 'oldStock') next.oldStock = o.value;
+                    if (o.key === 'wasteBase') next.wasteBase = o.value;
+                    if (o.key === 'ebBase') next.ebBase = o.value;
+                    if (o.key === 'rem') next.rem = JSON.parse(o.value);
+                    if (o.key === 'price') next.price = JSON.parse(o.value);
+                    if (o.key === 'fsup') next.fsup = JSON.parse(o.value);
+                    if (o.key === 'fprice') next.fprice = JSON.parse(o.value);
+                    if (o.key === 'ftypes') next.ftypes = JSON.parse(o.value);
+                    if (o.key === 'workers') next.workers = JSON.parse(o.value);
+                    if (o.key === 'staffNames') next.staffNames = JSON.parse(o.value);
+                    if (o.key === 'selDate' && o.value) next.selDate = o.value;
+                } catch (e) {}
+            });
+        }
+        if (!Array.isArray(next.staffNames)) next.staffNames = [];
+        (next.staff || []).forEach(s => {
+            if (s.name && !next.staffNames.includes(s.name)) next.staffNames.push(s.name);
+        });
+        D = normaliseData(next);
+        dbDirty = true;
+        const success = await saveToServer();
+        go(cur);
+        if (success && !q) {
+            notify('Excel imported — ' + totalRows + ' rows saved to the server. A pre-import backup was kept on Home.');
+        }
+    } catch (e) {
+        console.error(e);
+        notify('Could not read this Excel file.');
+    }
 }
 /* =========================================================
    JSON BACKUP AND RESTORE
    ========================================================= */
-function downloadBackup() {
-    const blob = new Blob([JSON.stringify(D,null,2)],{type:'application/json'});
+function downloadJSON(obj, name) {
+    const blob = new Blob([JSON.stringify(obj, null, 2)], {type:'application/json'});
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'TeaFactory-Backup.json';
+    a.download = name;
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+function downloadBackup() {
+    downloadJSON(D, 'TeaFactory-Backup.json');
 }
 function restoreBackup(file) {
     if (!file) return;
@@ -2070,6 +2357,7 @@ function restoreBackup(file) {
             if (!(await askConfirm('Restore this backup? It will replace the current server data.','Restore',false))) {
                 return;
             }
+            stashLocalBackup(D, 'Data before backup restore');
             D = normaliseData(restored);
             dbDirty = true;
             const success = await saveToServer();
@@ -2104,25 +2392,26 @@ function rbox(k,t,body) {
     const [a,b]=rg(k);
     return `<div class="card"><h3>${t}</h3>
     <div style="display:flex;flex-wrap:nowrap;gap:8px">
-    <label style="flex:1;min-width:0">Start date<input type="date" style="min-width:0;width:100%" value="${a}" onchange="rdate('${k}',0,this.value)"></label>
-    <label style="flex:1;min-width:0">End date<input type="date" style="min-width:0;width:100%" value="${b}" onchange="rdate('${k}',1,this.value)"></label>
+    <label style="flex:1;min-width:0">Start date<input type="date" style="min-width:0;width:100%" value="${esc(a)}" onchange="rdate('${k}',0,this.value)"></label>
+    <label style="flex:1;min-width:0">End date<input type="date" style="min-width:0;width:100%" value="${esc(b)}" onchange="rdate('${k}',1,this.value)"></label>
     </div>
     <div class="grid" style="margin-top:10px">${body(a,b)}</div></div>`;
 }
 async function lAdd(L,m) {
     const x=await askText(m);
-    if(x&&x.trim()&&!D[L].includes(x.trim())) {
-        D[L].push(x.trim());
-        save();
-        go(cur);
-    }
+    if (!x || !x.trim()) return;
+    const nn = x.trim();
+    if (D[L].some(y => normName(y) === normName(nn))) return notify('That name already exists.');
+    D[L].push(nn);
+    save();
+    go(cur);
 }
 async function lRen(L,i,recs,fld,pr) {
     const o=D[L][i];
     const x=await askText('Rename',o);
     if(!x||!x.trim()||x.trim()===o)return;
     const nn=x.trim();
-    if(D[L].includes(nn))return notify('That name already exists');
+    if (D[L].some((y,idx) => idx !== i && normName(y) === normName(nn))) return notify('That name already exists.');
     D[L][i]=nn;
     recs.forEach(k=>D[k].forEach(r=>{
         if(r[fld]===o)r[fld]=nn;
@@ -2144,17 +2433,43 @@ async function lDel(L,i,recs,fld,pr) {
     go(cur);
 }
 function setFp(i,v) {
-    D.fprice[D.fsup[i]]=v;
+    if (n(v) > MAXAMT) { notify('Maximum allowed per entry is ₹10,00,000'); v = MAXAMT; }
+    if (n(v) < 0) { notify('Values cannot be negative.'); v = 0; }
+    D.fprice[D.fsup[i]] = v;
+    save();
+    go(cur);
+}
+function setStaffSalary(i,v) {
+    if (!D.staff[i]) return;
+    if (n(v) > MAXAMT) { notify('Maximum allowed per entry is ₹10,00,000'); v = MAXAMT; }
+    if (n(v) < 0) { notify('Values cannot be negative.'); v = 0; }
+    D.staff[i].salary = v;
+    save();
+    go(cur);
+}
+function setSetting(key, v, page) {
+    let x = n(v);
+    if (x < 0) { x = 0; notify('Values cannot be negative.'); }
+    D[key] = x;
+    save();
+    go(page);
+}
+function setPrice(i,v) {
+    if (n(v) > MAXAMT) { notify('Maximum allowed per entry is ₹10,00,000'); v = MAXAMT; }
+    if (n(v) < 0) { notify('Values cannot be negative.'); v = 0; }
+    D.price[D.suppliers[i]] = v;
     save();
     go(cur);
 }
 function fsupTable() {
-    return `<div class="card"><h3>Firewood suppliers</h3><div class="tw"><table>
+    return `<div class="card">
+    <button type="button" class="p" style="margin-bottom:10px" onclick="downloadFireMonth()">Download month dashboard (Excel)</button>
+    <h3>Firewood suppliers</h3><div class="tw"><table>
     <tr><th>Supplier</th><th>Price/kg ₹</th><th>Net (kg)</th><th>Amount ₹</th><th>Actions</th></tr>
     ${D.fsup.map((s,i)=>{
         const F=D.fire.filter(r=>r.sup===s);
         return `<tr><td>${esc(s)}</td>
-        <td><input type="number" step="any" style="min-width:80px;width:90px" value="${D.fprice[s]??''}" onchange="setFp(${i},this.value)"></td>
+        <td><input type="number" step="any" style="min-width:80px;width:90px" value="${esc(D.fprice[s]??'')}" onchange="setFp(${i},this.value)"></td>
         <td>${f(sum(F,fNet))}</td>
         <td>${f(sum(F,fAmt))}</td>
         <td><button class="p sm" onclick="lRen('fsup',${i},['fire'],'sup','fprice')">Rename</button>
@@ -2181,17 +2496,18 @@ function fdaily() {
     const ds=Object.keys(m).sort().reverse();
     return `<div class="card"><h3>Daily firewood net total (kg)</h3><div class="tw"><table>
     <tr><th>Date</th><th>Net (kg)</th></tr>
-    ${ds.map(d=>`<tr><td>${d.slice(8,10)}/${d.slice(5,7)}/${d.slice(2,4)}</td><td><b>${f(m[d])}</b></td></tr>`).join('')}
+    ${ds.map(d=>`<tr><td>${esc(dm(d))}</td><td><b>${f(m[d])}</b></td></tr>`).join('')}
     </table></div></div>`;
 }
 function workBlock() {
     const sd = SD();
     const rows = D.work.filter(r => r.d === sd);
     const th = sum(rows, hrs);
-    return `<div class="card"><h3>${sec.work.t} — ${dm(sd)}</h3>
+    const ta = sum(rows, r => hrs(r) * wRate(r));
+    return `<div class="card"><h3>${sec.work.t} — ${esc(dm(sd))}</h3>
     ${form(sec.work,`<button type="button" class="p" onclick="lAdd('workers','New worker name')">+ Worker</button>`)}
     ${table(sec.work, rows)}
-    <p class="mu">Total for ${dm(sd)}: <b>${f(th)} hrs</b> · <b>₹${f(th*WORKER_RATE)}</b></p>
+    <p class="mu">Total for ${esc(dm(sd))}: <b>${f(th)} hrs</b> · <b>₹${f(ta)}</b></p>
     </div>`;
 }
 function staffBlock() {
@@ -2220,12 +2536,6 @@ function staffBlock() {
         : '<p class="mu">No salaries added yet.</p>'}
     </div>`;
 }
-function setStaffSalary(i,v) {
-    if (!D.staff[i]) return;
-    D.staff[i].salary = v;
-    save();
-    go(cur);
-}
 let wkSel = null;
 function weekCard() {
     const base = wkSel || SD();
@@ -2233,16 +2543,20 @@ function weekCard() {
     const x = new Date(ws+'T00:00');
     x.setDate(x.getDate()+6);
     const we = ymd(x);
-    const tot = {};
+    const tot = {}, amt = {};
     D.work.forEach(r=>{
-        if (r.d >= ws && r.d <= we) tot[r.name] = (tot[r.name]||0) + hrs(r);
+        if (r.d >= ws && r.d <= we) {
+            tot[r.name] = (tot[r.name]||0) + hrs(r);
+            amt[r.name] = (amt[r.name]||0) + hrs(r) * wRate(r);
+        }
     });
     const names = Object.keys(tot).sort();
     const allH = sum(names, nm=>tot[nm]);
+    const allA = sum(names, nm=>amt[nm]);
     const rows = names.map(nm=>
-        `<tr><td>${esc(nm)}</td><td>${f(tot[nm])}</td><td>₹${f(tot[nm]*WORKER_RATE)}</td></tr>`
+        `<tr><td>${esc(nm)}</td><td>${f(tot[nm])}</td><td>₹${f(amt[nm])}</td></tr>`
     ).join('');
-    return `<div class="card"><h3>Weekly hours (Sat–Fri · ₹${WORKER_RATE}/hr)</h3>
+    return `<div class="card"><h3>Weekly hours (Sat–Fri · default ₹${WORKER_RATE}/hr)</h3>
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:end">
         <button type="button" class="gh sm" onclick="shiftWeek(-1)">◀ Previous</button>
         <label>Pick any date in the week
@@ -2251,12 +2565,12 @@ function weekCard() {
         <button type="button" class="gh sm" onclick="shiftWeek(1)">Next ▶</button>
         <button type="button" class="gh sm" onclick="setWeek('')">Home date week</button>
     </div>
-    <p class="mu">Week: <b>${dm(ws)}</b> to <b>${dm(we)}</b></p>
+    <p class="mu">Week: <b>${esc(dm(ws))}</b> to <b>${esc(dm(we))}</b></p>
     ${names.length
         ? `<div class="tw"><table>
             <tr><th>Worker name</th><th>Total hours</th><th>Amount ₹</th></tr>
             ${rows}
-            <tr><th>Total</th><th>${f(allH)}</th><th>₹${f(allH*WORKER_RATE)}</th></tr>
+            <tr><th>Total</th><th>${f(allH)}</th><th>₹${f(allA)}</th></tr>
            </table></div>`
         : '<p class="mu">No worker hours in this week.</p>'}
     </div>`;
@@ -2272,10 +2586,13 @@ function shiftWeek(k) {
     go('Workers');
 }
 function wkTable() {
-    return `<div class="card"><h3>Workers</h3><div class="tw"><table>
-    <tr><th>Worker</th><th>Total hours</th><th>Paid ₹</th><th>Actions</th></tr>
+    return `<div class="card">
+    <button type="button" class="p" style="margin-bottom:10px" onclick="downloadWorkMonth()">Download month dashboard (Excel)</button>
+    <h3>Workers</h3><div class="tw"><table>
+    <tr><th>Worker</th><th>Total hours</th><th>Wages ₹</th><th>Paid ₹</th><th>Actions</th></tr>
     ${D.workers.map((w,i)=>`<tr><td>${esc(w)}</td>
     <td>${f(sum(D.work.filter(r=>r.name===w),hrs))}</td>
+    <td>${f(sum(D.work.filter(r=>r.name===w),r=>hrs(r)*wRate(r)))}</td>
     <td>${f(sum(D.pay.filter(r=>r.name===w),r=>n(r.amt)))}</td>
     <td><button class="p sm" onclick="lRen('workers',${i},['work','pay'],'name')">Rename</button>
     <button class="del" onclick="lDel('workers',${i},['work','pay'],'name')">Delete</button></td></tr>`).join('')}
@@ -2290,6 +2607,7 @@ function supTable() {
         dayTot += dayKg;
         allTot += allKg;
         return `<tr><td>${esc(s)}</td>
+        <td><input type="number" step="any" style="min-width:80px;width:90px" value="${esc(D.price[s]??'')}" onchange="setPrice(${i},this.value)"></td>
         <td><b>${f(dayKg)}</b></td>
         <td>${f(allKg)}</td>
         <td><button class="p sm" onclick="renSup(${i})">Rename</button>
@@ -2298,15 +2616,15 @@ function supTable() {
     return `<div class="card">
     <button type="button" class="p" style="margin-bottom:10px" onclick="downloadLeafMonth()">Download month dashboard (Excel)</button>
     <div class="chead">
-        <h3>Suppliers — ${dm(sd)}</h3>
+        <h3>Suppliers — ${esc(dm(sd))}</h3>
         <label style="flex-direction:row;align-items:center;gap:8px">Selected date
-            <input type="date" class="date-edit" value="${sd}" onchange="D.selDate=this.value;save();go('Green leaf')">
+            <input type="date" class="date-edit" value="${esc(sd)}" onchange="D.selDate=this.value;save();go('Green leaf')">
         </label>
     </div>
     <div class="tw"><table>
-    <tr><th>Supplier</th><th>Selected date (${dm(sd)}) kg</th><th>Total (kg)</th><th>Actions</th></tr>
+    <tr><th>Supplier</th><th>Price/kg ₹</th><th>Selected date (${esc(dm(sd))}) kg</th><th>Total (kg)</th><th>Actions</th></tr>
     ${rows}
-    <tr><th>Total</th><th>${f(dayTot)}</th><th>${f(allTot)}</th><th></th></tr>
+    <tr><th>Total</th><th></th><th>${f(dayTot)}</th><th>${f(allTot)}</th><th></th></tr>
     </table></div></div>`;
 }
 function dailyTable() {
@@ -2315,13 +2633,8 @@ function dailyTable() {
     const ds=Object.keys(m).sort().reverse();
     return `<div class="card"><h3>Daily green leaf total (kg)</h3><div class="tw"><table>
     <tr><th>Date</th><th>Total (kg)</th></tr>
-    ${ds.map(d=>`<tr><td>${d.slice(8,10)}/${d.slice(5,7)}/${d.slice(2,4)}</td><td><b>${f(m[d])}</b></td></tr>`).join('')}
+    ${ds.map(d=>`<tr><td>${esc(dm(d))}</td><td><b>${f(m[d])}</b></td></tr>`).join('')}
     </table></div></div>`;
-}
-function setPrice(i,v) {
-    D.price[D.suppliers[i]]=v;
-    save();
-    go(cur);
 }
 function inPeriod(d){
     if(!d)return false;
@@ -2429,7 +2742,7 @@ function supBody() {
 function supCard() {
     const seg = MODES.map(([m,lbl])=>`<button type="button" data-m="${m}" class="${m===chartMode?'on':''}" onclick="setChart('${m}')">${lbl}</button>`).join('');
     return `<div class="card" id="supCard">
-    <div class="chead"><h3>Green leaf supply — <span id="supTitle">${periodLabel()}</span></h3>
+    <div class="chead"><h3>Green leaf supply — <span id="supTitle">${esc(periodLabel())}</span></h3>
     <div class="seg period" data-m="${chartMode}"><i class="sind"></i>${seg}</div></div>
     <div id="supBody">${supBody()}</div>
     </div>`;
@@ -2439,7 +2752,7 @@ async function renSup(i) {
     const s=await askText('Rename supplier',o);
     if(!s||!s.trim()||s.trim()===o)return;
     const nn=s.trim();
-    if(D.suppliers.includes(nn))return notify('That supplier already exists');
+    if (D.suppliers.some((y,idx) => idx !== i && normName(y) === normName(nn))) return notify('That supplier already exists');
     D.suppliers[i]=nn;
     D.leaf.forEach(r=>{if(r.sup===o)r.sup=nn});
     D.sp.forEach(r=>{if(r.sup===o)r.sup=nn});
@@ -2461,11 +2774,12 @@ async function delSup(i) {
 }
 async function newSup() {
     const s=await askText('New supplier name');
-    if(s&&s.trim()) {
-        D.suppliers.push(s.trim());
-        save();
-        go(cur);
-    }
+    if (!s || !s.trim()) return;
+    const nn = s.trim();
+    if (D.suppliers.some(y => normName(y) === normName(nn))) return notify('That supplier already exists.');
+    D.suppliers.push(nn);
+    save();
+    go(cur);
 }
 function lAddWorker() {
     lAdd('workers','New worker name');
