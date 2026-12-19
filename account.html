@@ -743,8 +743,8 @@ const defaultData = () => ({
     fprice:{},
     ftypes:['Firewood type 1'],
     workers:[],
-    staffNames:[],   // list of staff names (for the dropdown)
-    staff:[],        // salary entries: {name, salary}
+    staffNames:[],
+    staff:[],
     sp:[],
     leaf:[],
     fire:[],
@@ -758,8 +758,8 @@ const defaultData = () => ({
     tools:[],
     notes:[],
     rem:[],
-    cr:[],      // accounts: credits  {d, amt}
-    dr:[],      // accounts: debits   {d, amt, reason}
+    cr:[],
+    dr:[],
     oldStock:0
 });
 function normaliseData(data) {
@@ -911,13 +911,11 @@ const f = (v,d=2) =>
     (Math.round(v*10**d)/10**d).toLocaleString('en-IN',{maximumFractionDigits:d});
 const m2 = v =>
     (Math.round(v*100)/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
-const DAY_HOURS = 8;   // hours counted for one working day – change if your factory day is different
+const DAY_HOURS = 8;
 const hrs = r => {
-    // new style: No. of days + OT hours
     if (r.days !== undefined || r.ot !== undefined) {
         return Math.max(0, n(r.days) * DAY_HOURS + n(r.ot));
     }
-    // old entries (start / end / break) still work
     if (!r.start || !r.end) return 0;
     let a = r.start.split(':');
     let b = r.end.split(':');
@@ -926,7 +924,7 @@ const hrs = r => {
     return Math.max(0, h - n(r.brk));
 };
 const WORKER_RATE = 55;
-const MAXAMT = 1000000;          // cap for every credit / debit entry (₹10,00,000)
+const MAXAMT = 1000000;
 const BAGS = ['HD Premium','Harihara Tea'];
 const sum = (a,fn) => a.reduce((s,r)=>s+fn(r),0);
 const prefersReducedMotion = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -1057,7 +1055,7 @@ function add(e,k) {
     }
     if (k==='staff') {
         const ex = D.staff.find(x => x.name === r.name);
-        if (ex) {                       // same person: just update the salary
+        if (ex) {
             ex.salary = r.salary;
             save();
             go(cur);
@@ -1075,7 +1073,6 @@ async function del(k,i) {
     save();
     go(cur);
 }
-// Update the date on an existing Green leaf entry and save it to the server.
 function setEntryDate(k,i,value) {
     if (k !== 'leaf' || !D[k] || !D[k][i] || !value) return;
     D[k][i].d = value;
@@ -1274,7 +1271,6 @@ function debitCard() {
     ${accTable('dr')}
     </div>`;
 }
-/* auto-sizing reason box: compact when empty, roomy when focused, grows with the text */
 function growTa(el) {
     const foc = document.activeElement === el;
     const has = el.value.length > 0;
@@ -1647,7 +1643,8 @@ function downloadExcel() {
 }
 /* Green leaf month: TWO sheets.
    Dashboard : supplier dropdown + key numbers + supplier summary + daily view.
-   Data      : dates down column A, suppliers across row 1, weight where they cross. */
+   Data      : dates down column A, suppliers across row 1, weight where they cross.
+   Only suppliers who actually contributed positive kg in the selected month are included. */
 async function downloadLeafMonth() {
     if (!window.ExcelJS) return notify('ExcelJS did not load. Check your internet connection.');
     const ym = await askText('Month (YYYY-MM)', SD().slice(0,7));
@@ -1658,13 +1655,26 @@ async function downloadLeafMonth() {
     const days = new Date(y, mo, 0).getDate();
     const monthName = new Date(Date.UTC(y, mo-1, 1))
         .toLocaleDateString('en-IN', {month:'long', year:'numeric', timeZone:'UTC'});
-    /* suppliers from the list, plus any name found in that month's records */
-    const sups = D.suppliers.slice();
+    /* only suppliers who actually gave leaf this month (monthly kg total > 0) */
+    const monthKg = new Map();
     D.leaf.forEach(r=>{
-        if (r.d && r.d.slice(0,7)===m && r.sup && !sups.includes(r.sup)) sups.push(r.sup);
+        if (r.d && r.d.slice(0,7)===m && r.sup) {
+            monthKg.set(r.sup, (monthKg.get(r.sup)||0) + n(r.kg));
+        }
+    });
+    const sups = [];
+    /* keep the D.suppliers order for known names that had leaf this month */
+    D.suppliers.forEach(s=>{
+        if ((monthKg.get(s)||0) > 0) sups.push(s);
+    });
+    /* add any supplier that appears only in this month's records */
+    D.leaf.forEach(r=>{
+        if (r.d && r.d.slice(0,7)===m && r.sup
+            && (monthKg.get(r.sup)||0) > 0
+            && !sups.includes(r.sup)) sups.push(r.sup);
     });
     const nS = sups.length;
-    if (!nS) return notify('No suppliers found.');
+    if (!nS) return notify('No supplier gave leaf in ' + m + '.');
     try {
         /* ---------- helpers & colours ---------- */
         const L = c => { let s=''; while (c>0) { const k=(c-1)%26; s=String.fromCharCode(65+k)+s; c=Math.floor((c-1)/26); } return s; };
@@ -1972,7 +1982,7 @@ async function downloadLeafMonth() {
         a.click();
         a.remove();
         setTimeout(()=>URL.revokeObjectURL(url), 1500);
-        notify('Dashboard downloaded.');
+        notify('Dashboard downloaded — ' + nS + ' supplier' + (nS===1?'':'s') + ' with leaf in ' + m + '.');
     } catch(e) {
         console.error(e);
         notify('Could not build the dashboard file.');
@@ -2018,7 +2028,6 @@ function importXls(file,q) {
                     } catch(e) {}
                 });
             }
-            /* make sure every staff member with a salary is also in the dropdown list */
             if (!Array.isArray(D.staffNames)) D.staffNames = [];
             (D.staff||[]).forEach(s=>{
                 if (s.name && !D.staffNames.includes(s.name)) D.staffNames.push(s.name);
@@ -2175,7 +2184,6 @@ function fdaily() {
     ${ds.map(d=>`<tr><td>${d.slice(8,10)}/${d.slice(5,7)}/${d.slice(2,4)}</td><td><b>${f(m[d])}</b></td></tr>`).join('')}
     </table></div></div>`;
 }
-/* Worker hours: only the date chosen on the Home screen */
 function workBlock() {
     const sd = SD();
     const rows = D.work.filter(r => r.d === sd);
@@ -2186,7 +2194,6 @@ function workBlock() {
     <p class="mu">Total for ${dm(sd)}: <b>${f(th)} hrs</b> · <b>₹${f(th*WORKER_RATE)}</b></p>
     </div>`;
 }
-/* Staff: names list + monthly salary per staff (no date / time) */
 function staffBlock() {
     const tot = sum(D.staff, r => n(r.salary));
     const nameRows = D.staffNames.map((s,i)=>`<tr><td>${esc(s)}</td>
@@ -2219,8 +2226,7 @@ function setStaffSalary(i,v) {
     save();
     go(cur);
 }
-/* Weekly hours: shows only the week chosen in this card (Sat–Fri) */
-let wkSel = null;   // null = follow the Home working date
+let wkSel = null;
 function weekCard() {
     const base = wkSel || SD();
     const ws = wkStart(base);
@@ -2275,7 +2281,6 @@ function wkTable() {
     <button class="del" onclick="lDel('workers',${i},['work','pay'],'name')">Delete</button></td></tr>`).join('')}
     </table></div>${D.workers.length?'':'<p class="mu">Add a worker with + Worker in the Worker hours form above.</p>'}</div>`;
 }
-/* Suppliers table (Green leaf tab): includes Selected date kg per supplier */
 function supTable() {
     const sd = SD();
     let dayTot = 0, allTot = 0;
@@ -2398,7 +2403,6 @@ function pieOver(e){
     document.getElementById('pc2').textContent=x.n+' · '+f(x.v/window._pie.tot*100,1)+'%';
     document.querySelectorAll('.ps').forEach(p=>p.classList.toggle('hot',p===el));
 }
-/* Home pie card: green leaf supply + Daily / Weekly / Monthly / Yearly */
 const MODES = [
     ['daily','Daily'],
     ['weekly','Weekly'],
@@ -2569,7 +2573,6 @@ function countUp(){
         requestAnimationFrame(step);
     });
 }
-/* ---- nav: built once, only classes + indicator change on navigation ---- */
 const nav=document.getElementById('nav');
 const app=document.getElementById('app');
 let lastIndX=null;
@@ -2607,7 +2610,6 @@ function go(p) {
     initTextareas();
     if(changed){void app.offsetWidth;app.classList.add('enter');window.scrollTo({top:0,behavior:'smooth'});countUp();}
 }
-/* liquid glass optical pointer tracking + restrained 3D micro-tilt on stat tiles */
 let activeTilt=null,ptrEvt=null,ptrRaf=0;
 document.addEventListener('pointermove',e=>{
     if(e.pointerType==='touch')return;
@@ -2641,7 +2643,6 @@ document.addEventListener('pointerout',e=>{
         activeTilt=null;
     }
 },{passive:true});
-/* luminous button ripple */
 document.addEventListener('pointerdown',e=>{
     const b=e.target.closest&&e.target.closest('button.p,.del,button.gh,.seg button');
     if(!b||prefersReducedMotion())return;
@@ -2652,14 +2653,12 @@ document.addEventListener('pointerdown',e=>{
     b.appendChild(s);
     setTimeout(()=>s.remove(),650);
 });
-/* keep nav indicator + reason boxes correct on resize / when web fonts finish loading */
 let rzT=0;
 addEventListener('resize',()=>{
     clearTimeout(rzT);
     rzT=setTimeout(()=>{placeInd(true);initTextareas();},140);
 });
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{placeInd(true);initTextareas();});
-/* ambient liquid light bokeh motes */
 (function(){
     if(prefersReducedMotion())return;
     const c=document.createElement('div');
