@@ -1645,9 +1645,9 @@ function downloadExcel() {
     if (!window.XLSX) return notify('Excel library did not load. Check your internet connection.');
     XLSX.writeFile(wbBuild(),'TeaFactory.xlsx');
 }
-/* Green leaf month: ONE interactive sheet.
-   Left  : dates down column A, suppliers across row 1, weight where they cross.
-   Right : supplier dropdown + key numbers + supplier summary. */
+/* Green leaf month: TWO sheets.
+   Dashboard : supplier dropdown + key numbers + supplier summary + daily view.
+   Data      : dates down column A, suppliers across row 1, weight where they cross. */
 async function downloadLeafMonth() {
     if (!window.ExcelJS) return notify('ExcelJS did not load. Check your internet connection.');
     const ym = await askText('Month (YYYY-MM)', SD().slice(0,7));
@@ -1690,125 +1690,149 @@ async function downloadLeafMonth() {
         const activeAll = dayTot.filter(v=>v>0).length;
         const bestKg = Math.max(0, ...dayTot);
         const bestIdx = bestKg > 0 ? dayTot.indexOf(bestKg) : -1;
-        /* ---------- layout ---------- */
-        const totC = 2+nS, pc0 = 4+nS;
+        const maxSup = Math.max(0, ...supTot);
+        /* ---------- layout of the Data sheet ---------- */
+        const totC = 2+nS;
         const lastSup = L(1+nS), totCol = L(totC);
         const lastR = days+1, totR = days+2;
-        const listL = L(pc0+5);
-        const P0 = L(pc0), P1 = L(pc0+1);
-        const SELC = `$${P0}$4`;
-        const SEL = `INDEX($B$2:$${totCol}$${lastR},0,IF(${SELC}="All suppliers",${nS+1},MATCH(${SELC},$B$1:$${lastSup}$1,0)))`;
         const wb = new ExcelJS.Workbook();
         wb.creator = 'Harihara Tea Factory';
         wb.calcProperties.fullCalcOnLoad = true;
-        const ws = wb.addWorksheet(monthName, {
-            views:[{state:'frozen', xSplit:1, ySplit:1, showGridLines:false}],
+        const db = wb.addWorksheet('Dashboard', {
+            views:[{showGridLines:false}],
             properties:{tabColor:{argb:MID}}
         });
-        /* ---------- GRID (left) ---------- */
+        const ds = wb.addWorksheet('Data', {
+            views:[{state:'frozen', xSplit:1, ySplit:1, showGridLines:false}],
+            properties:{tabColor:{argb:'FFE0A030'}}
+        });
+        /* =====================================================
+           DATA SHEET
+           ===================================================== */
         ['Date', ...sups, 'Total'].forEach((h,i)=>{
-            const c = ws.getCell(1, i+1);
+            const c = ds.getCell(1, i+1);
             c.value = h;
             c.font = {bold:true, color:{argb:WHITE}};
             c.fill = solid(MID);
             c.alignment = {horizontal:'center', vertical:'middle', wrapText:true};
         });
-        ws.getRow(1).height = 32;
+        ds.getRow(1).height = 32;
         for (let d=1; d<=days; d++) {
             const r = d+1;
-            const dc = ws.getCell(r,1);
+            const dc = ds.getCell(r,1);
             dc.value = new Date(Date.UTC(y, mo-1, d));
             dc.numFmt = 'dd-mm-yyyy';
             dc.alignment = {horizontal:'center'};
             dc.font = {bold:true, color:{argb:GREEN}};
             sups.forEach((s,i)=>{
-                const c = ws.getCell(r, 2+i);
+                const c = ds.getCell(r, 2+i);
                 c.value = grid[d-1][i] || null;
                 c.numFmt = '#,##0.00';
             });
-            const tc = ws.getCell(r, totC);
+            const tc = ds.getCell(r, totC);
             tc.value = {formula:`SUM(B${r}:${lastSup}${r})`, result:dayTot[d-1]};
             tc.numFmt = '#,##0.00';
             tc.font = {bold:true};
             for (let c=1; c<=totC; c++) {
-                const cell = ws.getCell(r,c);
+                const cell = ds.getCell(r,c);
                 if (d%2===0) cell.fill = solid(PALE);
                 cell.border = {bottom:thin};
             }
         }
-        ws.getCell(totR,1).value = 'Total';
+        ds.getCell(totR,1).value = 'Total';
         for (let c=2; c<=totC; c++) {
             const cl = L(c);
-            ws.getCell(totR,c).value = {formula:`SUM(${cl}2:${cl}${lastR})`, result:(c===totC ? grand : supTot[c-2])};
-            ws.getCell(totR,c).numFmt = '#,##0.00';
+            ds.getCell(totR,c).value = {formula:`SUM(${cl}2:${cl}${lastR})`, result:(c===totC ? grand : supTot[c-2])};
+            ds.getCell(totR,c).numFmt = '#,##0.00';
         }
         for (let c=1; c<=totC; c++) {
-            const cell = ws.getCell(totR,c);
+            const cell = ds.getCell(totR,c);
             cell.font = {bold:true, color:{argb:GREEN}};
             cell.fill = solid(SOFT);
             cell.border = {top:med};
         }
-        ws.getCell(totR,1).alignment = {horizontal:'center'};
-        ws.getColumn(1).width = 14;
-        for (let c=2; c<=1+nS; c++) ws.getColumn(c).width = 15;
-        ws.getColumn(totC).width = 14;
-        ws.getColumn(totC+1).width = 3;
-        /* ---------- hidden dropdown list ---------- */
-        ['All suppliers', ...sups].forEach((s,i)=>{ ws.getCell(2+i, pc0+5).value = s; });
-        ws.getColumn(pc0+5).hidden = true;
-        /* ---------- PANEL (right) ---------- */
-        ws.getColumn(pc0).width = 26;
-        ws.getColumn(pc0+1).width = 14;
-        ws.getColumn(pc0+2).width = 14;
-        ws.getColumn(pc0+3).width = 30;
-        ws.getColumn(pc0+4).width = 3;
+        ds.getCell(totR,1).alignment = {horizontal:'center'};
+        ds.getColumn(1).width = 14;
+        for (let c=2; c<=1+nS; c++) ds.getColumn(c).width = 15;
+        ds.getColumn(totC).width = 14;
+        ds.addConditionalFormatting({
+            ref:`B2:${lastSup}${lastR}`,
+            rules:[{type:'colorScale', priority:1, cfvo:[{type:'min'},{type:'max'}], color:[{argb:'FFFFFFFF'},{argb:'FF63BE7B'}]}]
+        });
+        ds.addConditionalFormatting({
+            ref:`${totCol}2:${totCol}${lastR}`,
+            rules:[{type:'colorScale', priority:2, cfvo:[{type:'min'},{type:'max'}], color:[{argb:'FFFFFFFF'},{argb:'FFF4B183'}]}]
+        });
+        ds.addConditionalFormatting({
+            ref:`A2:A${lastR}`,
+            rules:[{
+                type:'expression', priority:3,
+                formulae:[`WEEKDAY($A2)=1`],
+                style:{font:{bold:true, color:{argb:'FFC0392B'}}}
+            }]
+        });
+        ds.pageSetup = {orientation:'landscape', fitToPage:true, fitToWidth:1, fitToHeight:0};
+        /* =====================================================
+           DASHBOARD SHEET
+           ===================================================== */
+        const SELC = '$B$4';
+        const IDX = `IF(${SELC}="All suppliers",${nS+1},MATCH(${SELC},Data!$B$1:$${lastSup}$1,0))`;
+        const SEL = `INDEX(Data!$B$2:$${totCol}$${lastR},0,${IDX})`;
+        db.getColumn(1).width = 30;
+        db.getColumn(2).width = 16;
+        db.getColumn(3).width = 16;
+        db.getColumn(4).width = 32;
+        db.getColumn(5).width = 3;
+        /* hidden dropdown list (column F) */
+        ['All suppliers', ...sups].forEach((s,i)=>{ db.getCell(2+i, 6).value = s; });
+        db.getColumn(6).hidden = true;
         const banner = (r, text, argb, size) => {
-            ws.mergeCells(r, pc0, r, pc0+3);
-            paint(ws, r, pc0, r, pc0+3, argb);
-            const c = ws.getCell(r, pc0);
+            db.mergeCells(r, 1, r, 4);
+            paint(db, r, 1, r, 4, argb);
+            const c = db.getCell(r, 1);
             c.value = text;
             c.font = {bold:true, size:size||11, color:{argb:WHITE}};
             c.alignment = {vertical:'middle', indent:1};
         };
-        banner(1, 'HARIHARA TEA FACTORY · GREEN LEAF', GREEN, 13);
+        banner(1, 'HARIHARA TEA FACTORY · GREEN LEAF', GREEN, 14);
         banner(2, `${monthName} · ${days} days · ${nS} supplier${nS===1?'':'s'}`, MID, 10);
-        ws.mergeCells(3, pc0, 3, pc0+3);
-        ws.getCell(3, pc0).value = 'SELECT SUPPLIER ▼';
-        ws.getCell(3, pc0).font = {bold:true, color:{argb:GREEN}};
-        ws.getCell(3, pc0).alignment = {vertical:'bottom'};
-        ws.mergeCells(4, pc0, 4, pc0+1);
-        paint(ws, 4, pc0, 4, pc0+1, GOLD);
-        const sel = ws.getCell(4, pc0);
+        db.getRow(1).height = 26;
+        /* supplier dropdown */
+        db.getCell(4,1).value = 'SELECT SUPPLIER ▼';
+        db.getCell(4,1).font = {bold:true, color:{argb:GREEN}};
+        db.getCell(4,1).alignment = {vertical:'middle', indent:1};
+        db.mergeCells(4, 2, 4, 3);
+        paint(db, 4, 2, 4, 3, GOLD);
+        const sel = db.getCell(4, 2);
         sel.value = 'All suppliers';
         sel.font = {bold:true, size:12, color:{argb:GREEN}};
         sel.alignment = {horizontal:'center', vertical:'middle'};
-        ws.getCell(4, pc0).border = {top:med, bottom:med, left:med};
-        ws.getCell(4, pc0+1).border = {top:med, bottom:med, right:med};
+        db.getCell(4,2).border = {top:med, bottom:med, left:med};
+        db.getCell(4,3).border = {top:med, bottom:med, right:med};
         sel.dataValidation = {
             type:'list', allowBlank:false, showErrorMessage:true,
             errorTitle:'Pick from the list', error:'Choose a supplier from the dropdown.',
-            formulae:[`$${listL}$2:$${listL}$${2+nS}`]
+            formulae:[`$F$2:$F$${2+nS}`]
         };
-        ws.mergeCells(4, pc0+2, 4, pc0+3);
-        ws.getCell(4, pc0+2).value = '← click the yellow cell and choose';
-        ws.getCell(4, pc0+2).font = {italic:true, size:9, color:{argb:GREY}};
-        ws.getCell(4, pc0+2).alignment = {vertical:'middle', indent:1};
-        ws.getRow(4).height = 20;
-        banner(5, 'KEY NUMBERS', MID, 10);
+        db.getCell(4,4).value = '← click the yellow cell and choose';
+        db.getCell(4,4).font = {italic:true, size:9, color:{argb:GREY}};
+        db.getCell(4,4).alignment = {vertical:'middle', indent:1};
+        db.getRow(4).height = 22;
+        /* key numbers */
+        banner(6, 'KEY NUMBERS', MID, 10);
         const kp = [
             ['Total green leaf (kg)', `SUM(${SEL})`, grand, '#,##0.00'],
-            ['Share of the month', `IF($${totCol}$${totR}=0,0,SUM(${SEL})/$${totCol}$${totR})`, grand ? 1 : 0, '0.0%'],
+            ['Share of the month', `IF(Data!$${totCol}$${totR}=0,0,SUM(${SEL})/Data!$${totCol}$${totR})`, grand ? 1 : 0, '0.0%'],
             ['Active days (delivered)', `COUNTIF(${SEL},">0")`, activeAll, '0'],
             ['Average per active day (kg)', `IFERROR(AVERAGEIF(${SEL},">0"),0)`, activeAll ? grand/activeAll : 0, '#,##0.00'],
             ['Best day (kg)', `MAX(${SEL})`, bestKg, '#,##0.00'],
-            ['Best day date', `IF(MAX(${SEL})=0,"—",INDEX($A$2:$A$${lastR},MATCH(MAX(${SEL}),${SEL},0)))`, bestIdx>=0 ? serial(bestIdx+1) : '—', 'dd-mm-yyyy'],
+            ['Best day date', `IF(MAX(${SEL})=0,"—",INDEX(Data!$A$2:$A$${lastR},MATCH(MAX(${SEL}),${SEL},0)))`, bestIdx>=0 ? serial(bestIdx+1) : '—', 'dd-mm-yyyy'],
             ['Made tea 4:1 (kg)', `SUM(${SEL})/4`, grand/4, '#,##0.00']
         ];
         kp.forEach(([label, fm, res, fmt], i)=>{
-            const r = 6+i;
-            ws.mergeCells(r, pc0, r, pc0+1);
-            ws.mergeCells(r, pc0+2, r, pc0+3);
-            const a = ws.getCell(r, pc0), b = ws.getCell(r, pc0+2);
+            const r = 7+i;
+            db.mergeCells(r, 2, r, 3);
+            const a = db.getCell(r, 1), b = db.getCell(r, 2);
             a.value = label;
             a.font = {color:{argb:GREY}};
             a.alignment = {vertical:'middle', indent:1};
@@ -1816,107 +1840,127 @@ async function downloadLeafMonth() {
             b.numFmt = fmt;
             b.font = {bold:true, size:12, color:{argb:GREEN}};
             b.alignment = {horizontal:'center', vertical:'middle'};
-            for (let c=pc0; c<=pc0+3; c++) {
-                ws.getCell(r,c).fill = solid(i%2 ? PALE : SOFT);
-                ws.getCell(r,c).border = {bottom:thin};
+            for (let c=1; c<=4; c++) {
+                db.getCell(r,c).fill = solid(i%2 ? PALE : SOFT);
+                db.getCell(r,c).border = {bottom:thin};
             }
         });
         /* supplier summary */
-        const sr0 = 16, sr1 = 15+nS, sTot = 16+nS;
-        banner(14, 'SUPPLIER SUMMARY (whole month)', MID, 10);
+        const sr0 = 17, sr1 = 16+nS, sTot = 17+nS;
+        banner(15, 'SUPPLIER SUMMARY (whole month)', MID, 10);
         ['Supplier','Total kg','Share','Volume'].forEach((h,i)=>{
-            const c = ws.getCell(15, pc0+i);
+            const c = db.getCell(16, 1+i);
             c.value = h;
             c.font = {bold:true, color:{argb:GREEN}};
             c.fill = solid(SOFT);
             c.alignment = {horizontal:i===0?'left':'center', indent:i===0?1:0};
             c.border = {bottom:med};
         });
-        const maxSup = Math.max(0, ...supTot);
         sups.forEach((s,i)=>{
             const r = sr0+i, cl = L(2+i);
             const kg = supTot[i];
-            ws.getCell(r, pc0).value = {formula:`${cl}$1`, result:s};
-            ws.getCell(r, pc0+1).value = {formula:`SUM(${cl}$2:${cl}$${lastR})`, result:kg};
-            ws.getCell(r, pc0+2).value = {formula:`IF($${P1}$${sTot}=0,0,${P1}${r}/$${P1}$${sTot})`, result:grand ? kg/grand : 0};
-            ws.getCell(r, pc0+3).value = {
-                formula:`IF(MAX($${P1}$${sr0}:$${P1}$${sr1})=0,"",REPT("█",ROUND(${P1}${r}/MAX($${P1}$${sr0}:$${P1}$${sr1})*22,0)))`,
+            db.getCell(r, 1).value = {formula:`Data!${cl}$1`, result:s};
+            db.getCell(r, 2).value = {formula:`SUM(Data!${cl}$2:${cl}$${lastR})`, result:kg};
+            db.getCell(r, 3).value = {formula:`IF($B$${sTot}=0,0,B${r}/$B$${sTot})`, result:grand ? kg/grand : 0};
+            db.getCell(r, 4).value = {
+                formula:`IF(MAX($B$${sr0}:$B$${sr1})=0,"",REPT("█",ROUND(B${r}/MAX($B$${sr0}:$B$${sr1})*22,0)))`,
                 result: maxSup ? '█'.repeat(Math.round(kg/maxSup*22)) : ''
             };
-            ws.getCell(r, pc0+1).numFmt = '#,##0.00';
-            ws.getCell(r, pc0+2).numFmt = '0.0%';
-            ws.getCell(r, pc0).font = {bold:true};
-            ws.getCell(r, pc0).alignment = {indent:1};
-            ws.getCell(r, pc0+3).font = {color:{argb:MID}};
-            for (let c=pc0; c<=pc0+3; c++) {
-                const cell = ws.getCell(r,c);
+            db.getCell(r, 2).numFmt = '#,##0.00';
+            db.getCell(r, 3).numFmt = '0.0%';
+            db.getCell(r, 1).font = {bold:true};
+            db.getCell(r, 1).alignment = {indent:1};
+            db.getCell(r, 4).font = {color:{argb:MID}};
+            for (let c=1; c<=4; c++) {
+                const cell = db.getCell(r,c);
                 if (i%2===1) cell.fill = solid(PALE);
                 cell.border = {bottom:thin};
-                if (c>pc0 && c<pc0+3) cell.alignment = {horizontal:'center'};
+                if (c===2 || c===3) cell.alignment = {horizontal:'center'};
             }
         });
-        ws.getCell(sTot, pc0).value = 'Total';
-        ws.getCell(sTot, pc0+1).value = {formula:`SUM(${P1}${sr0}:${P1}${sr1})`, result:grand};
-        ws.getCell(sTot, pc0+2).value = {formula:`SUM(${L(pc0+2)}${sr0}:${L(pc0+2)}${sr1})`, result:grand ? 1 : 0};
-        ws.getCell(sTot, pc0+1).numFmt = '#,##0.00';
-        ws.getCell(sTot, pc0+2).numFmt = '0.0%';
-        for (let c=pc0; c<=pc0+3; c++) {
-            const cell = ws.getCell(sTot,c);
+        db.getCell(sTot, 1).value = 'Total';
+        db.getCell(sTot, 2).value = {formula:`SUM(B${sr0}:B${sr1})`, result:grand};
+        db.getCell(sTot, 3).value = {formula:`SUM(C${sr0}:C${sr1})`, result:grand ? 1 : 0};
+        db.getCell(sTot, 2).numFmt = '#,##0.00';
+        db.getCell(sTot, 3).numFmt = '0.0%';
+        for (let c=1; c<=4; c++) {
+            const cell = db.getCell(sTot,c);
             cell.font = {bold:true, color:{argb:GREEN}};
             cell.fill = solid(SOFT);
             cell.border = {top:med};
-            if (c>pc0) cell.alignment = {horizontal:'center'};
-            else cell.alignment = {indent:1};
+            cell.alignment = c===1 ? {indent:1} : {horizontal:'center'};
         }
-        /* ---------- conditional formatting (the interactive part) ---------- */
-        const gridRef = `B2:${lastSup}${lastR}`;
-        /* 1. grey out every supplier column that is not selected */
-        ws.addConditionalFormatting({
-            ref:gridRef,
+        /* daily view */
+        const dr0 = sTot+2, dh = dr0+1, d1 = dr0+2, dL = d1+days-1, dT = dL+1;
+        banner(dr0, 'DAILY VIEW (selected supplier)', MID, 10);
+        ['Date','Selected kg','All suppliers kg','Volume'].forEach((h,i)=>{
+            const c = db.getCell(dh, 1+i);
+            c.value = h;
+            c.font = {bold:true, color:{argb:GREEN}};
+            c.fill = solid(SOFT);
+            c.alignment = {horizontal:i===0?'left':'center', indent:i===0?1:0};
+            c.border = {bottom:med};
+        });
+        const maxDay = Math.max(0, ...dayTot);
+        for (let d=1; d<=days; d++) {
+            const r = d1+d-1, dr = d+1;
+            const a = db.getCell(r,1), b = db.getCell(r,2), c3 = db.getCell(r,3), v = db.getCell(r,4);
+            a.value = {formula:`Data!A${dr}`, result:serial(d)};
+            a.numFmt = 'dd-mm-yyyy';
+            a.alignment = {horizontal:'left', indent:1};
+            a.font = {bold:true, color:{argb:GREEN}};
+            b.value = {formula:`INDEX(Data!$B${dr}:$${totCol}${dr},${IDX})`, result:dayTot[d-1]};
+            b.numFmt = '#,##0.00';
+            b.alignment = {horizontal:'center'};
+            c3.value = {formula:`Data!${totCol}${dr}`, result:dayTot[d-1]};
+            c3.numFmt = '#,##0.00';
+            c3.alignment = {horizontal:'center'};
+            c3.font = {color:{argb:GREY}};
+            v.value = {
+                formula:`IF(MAX($B$${d1}:$B$${dL})=0,"",REPT("█",ROUND(B${r}/MAX($B$${d1}:$B$${dL})*22,0)))`,
+                result: maxDay ? '█'.repeat(Math.round(dayTot[d-1]/maxDay*22)) : ''
+            };
+            v.font = {color:{argb:MID}};
+            for (let k=1; k<=4; k++) {
+                const cell = db.getCell(r,k);
+                if (d%2===0) cell.fill = solid(PALE);
+                cell.border = {bottom:thin};
+            }
+        }
+        db.getCell(dT,1).value = 'Total';
+        db.getCell(dT,2).value = {formula:`SUM(B${d1}:B${dL})`, result:grand};
+        db.getCell(dT,3).value = {formula:`SUM(C${d1}:C${dL})`, result:grand};
+        db.getCell(dT,2).numFmt = '#,##0.00';
+        db.getCell(dT,3).numFmt = '#,##0.00';
+        for (let c=1; c<=4; c++) {
+            const cell = db.getCell(dT,c);
+            cell.font = {bold:true, color:{argb:GREEN}};
+            cell.fill = solid(SOFT);
+            cell.border = {top:med};
+            cell.alignment = c===1 ? {indent:1} : {horizontal:'center'};
+        }
+        /* conditional formatting (Dashboard) */
+        db.addConditionalFormatting({
+            ref:`A${sr0}:D${sr1}`,
             rules:[{
                 type:'expression', priority:1,
-                formulae:[`AND(${SELC}<>"All suppliers",B$1<>${SELC})`],
-                style:{font:{color:{argb:'FFB4BEB8'}}, fill:cfFill('FFF1F3F2')}
-            }]
-        });
-        /* 2. heat-map of the weights */
-        ws.addConditionalFormatting({
-            ref:gridRef,
-            rules:[{type:'colorScale', priority:2, cfvo:[{type:'min'},{type:'max'}], color:[{argb:'FFFFFFFF'},{argb:'FF63BE7B'}]}]
-        });
-        /* 3. selected supplier header turns gold */
-        ws.addConditionalFormatting({
-            ref:`B1:${lastSup}1`,
-            rules:[{
-                type:'expression', priority:3,
-                formulae:[`B$1=${SELC}`],
-                style:{font:{bold:true, color:{argb:GREEN}}, fill:cfFill('FFFFD966')}
-            }]
-        });
-        /* 4. selected supplier row in the summary turns gold */
-        ws.addConditionalFormatting({
-            ref:`${P0}${sr0}:${L(pc0+3)}${sr1}`,
-            rules:[{
-                type:'expression', priority:4,
-                formulae:[`$${P0}${sr0}=${SELC}`],
+                formulae:[`$A${sr0}=${SELC}`],
                 style:{fill:cfFill('FFFFE699')}
             }]
         });
-        /* 5. heat-map on the Total column */
-        ws.addConditionalFormatting({
-            ref:`${totCol}2:${totCol}${lastR}`,
-            rules:[{type:'colorScale', priority:5, cfvo:[{type:'min'},{type:'max'}], color:[{argb:'FFFFFFFF'},{argb:'FFF4B183'}]}]
+        db.addConditionalFormatting({
+            ref:`B${d1}:B${dL}`,
+            rules:[{type:'colorScale', priority:2, cfvo:[{type:'min'},{type:'max'}], color:[{argb:'FFFFFFFF'},{argb:'FF63BE7B'}]}]
         });
-        /* 6. Sundays in red */
-        ws.addConditionalFormatting({
-            ref:`A2:A${lastR}`,
+        db.addConditionalFormatting({
+            ref:`A${d1}:A${dL}`,
             rules:[{
-                type:'expression', priority:6,
-                formulae:[`WEEKDAY($A2)=1`],
+                type:'expression', priority:3,
+                formulae:[`WEEKDAY($A${d1})=1`],
                 style:{font:{bold:true, color:{argb:'FFC0392B'}}}
             }]
         });
-        ws.pageSetup = {orientation:'landscape', fitToPage:true, fitToWidth:1, fitToHeight:0};
+        db.pageSetup = {orientation:'portrait', fitToPage:true, fitToWidth:1, fitToHeight:0};
         /* ---------- download ---------- */
         const buf = await wb.xlsx.writeBuffer();
         const blob = new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
