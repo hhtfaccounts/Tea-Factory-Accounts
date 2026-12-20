@@ -32,6 +32,8 @@
   --sh:0 20px 52px rgba(0,8,4,.46);
   --card:rgba(16,40,28,.52);
   --bg:transparent;
+  --male:#3b82f6;
+  --female:#ec4899;
   --font-ui:'Plus Jakarta Sans',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
   --font-num:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
   --ease-spring:cubic-bezier(.22,1.28,.36,1);
@@ -151,6 +153,7 @@ header::after{
   content:"";position:absolute;inset:-4px;border-radius:50%;
   background:conic-gradient(from 0deg,var(--tint),#f4c54f,#96ebaa,var(--tint));
   filter:blur(8px);opacity:.48;pointer-events:none;
+  will-change:transform;transform:translateZ(0);
 }
 .lg::after{
   content:"";position:absolute;inset:0;border-radius:50%;
@@ -235,13 +238,20 @@ nav button{
 }
 nav button:hover{color:#e6f6ea;transform:translateY(-1.5px)}
 nav button:active{transform:scale(.93)}
+/* ===== EMOJI FONT FIX + no grayscale ==== */
+nav button i, .pi{
+  font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",
+              "Twemoji Mozilla",sans-serif;
+  font-variant-emoji:emoji;
+}
 nav button i{
   font-style:normal;font-size:19px;line-height:1.1;
-  filter:grayscale(.45) opacity(.85);
-  transition:filter .24s var(--ease-out),transform .34s var(--ease-spring);
+  opacity:.82;
+  transition:opacity .24s var(--ease-out),transform .34s var(--ease-spring),
+             filter .24s var(--ease-out);
 }
 nav button.on{color:var(--tint);font-weight:600;text-shadow:0 0 16px color-mix(in srgb, var(--tint) 65%, transparent)}
-nav button.on i{filter:none;transform:scale(1.14) translateY(-1px);animation:hop .48s var(--ease-spring)}
+nav button.on i{opacity:1;filter:none;transform:scale(1.14) translateY(-1px);animation:hop .48s var(--ease-spring)}
 @keyframes hop{0%{transform:translateY(0) scale(.92)}45%{transform:translateY(-6px) scale(1.22)}100%{transform:translateY(-1px) scale(1.14)}}
 /* ===== MAIN VIEWPORT & PAGE HEADER ===== */
 main{padding:0 12px 128px;max-width:1000px;margin:auto}
@@ -304,7 +314,6 @@ main{padding:0 12px 128px;max-width:1000px;margin:auto}
 .stat{padding:16px 17px;border-radius:22px}
 .card .stat{-webkit-backdrop-filter:none;backdrop-filter:none;background:
     linear-gradient(148deg,rgba(255,255,255,.12) 0%,rgba(255,255,255,.03) 50%),rgba(8,26,18,.4)}
-/* cursor-following specular refraction pool */
 .card::before,.stat::before{
   content:"";position:absolute;left:0;top:0;pointer-events:none;border-radius:50%;
   width:460px;height:460px;margin:-230px 0 0 -230px;
@@ -385,6 +394,8 @@ input:focus,select:focus,textarea:focus{
     0 0 0 3.5px color-mix(in srgb, var(--tint) 24%, transparent);
 }
 select option{background:#0e261a;color:#eef7f0}
+select option.opt-m{color:#0b1220}
+select option.opt-f{color:#3d0b25}
 input[type=file]{padding:6px 8px}
 input::file-selector-button{
   border:1px solid rgba(255,255,255,.28);border-radius:999px;
@@ -504,7 +515,6 @@ textarea{width:100%}
 .money.dr{color:#ff9d92}
 .amt-hint{margin:8px 2px 4px;font-size:12px;color:var(--mu);min-height:17px}
 .reason-cell{white-space:pre-wrap;word-break:break-word;min-width:220px;max-width:440px;line-height:1.45}
-/* reason box: compact when empty/unfocused, roomy on focus, grows with what you type */
 .reason-ta{
   display:block;height:46px;min-height:46px;max-height:62vh;
   resize:none;overflow:hidden;line-height:1.55;padding:11px 14px;
@@ -513,7 +523,43 @@ textarea{width:100%}
 .daterow{display:flex;flex-wrap:nowrap;gap:8px}
 .daterow label{flex:1;min-width:0}
 .daterow input{min-width:0;width:100%}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.filelbl{display:inline-flex;align-items:center;cursor:pointer;padding:9px 17px}
+.filelbl input[type=file]{display:none}
+/* ===== WORKER SEX COLOURS ===== */
+.wname{font-weight:600;padding:1px 8px;border-radius:999px;white-space:nowrap}
+.wname.m{color:#bfe0ff;background:rgba(59,130,246,.16);box-shadow:inset 0 0 0 1px rgba(59,130,246,.45)}
+.wname.f{color:#ffd0e6;background:rgba(236,72,153,.16);box-shadow:inset 0 0 0 1px rgba(236,72,153,.5)}
+.sexsw{
+  display:inline-flex;padding:3px;border-radius:999px;gap:2px;vertical-align:middle;
+  background:linear-gradient(180deg,rgba(0,0,0,.28),rgba(255,255,255,.05));
+  border:1px solid rgba(255,255,255,.2);
+  box-shadow:inset 0 2px 8px rgba(0,0,0,.34);
+}
+.sex-btn{
+  border:0;background:transparent;cursor:pointer;font:inherit;
+  font-size:12px;font-weight:600;padding:5px 11px;border-radius:999px;
+  color:var(--mu);white-space:nowrap;
+  transition:color .22s var(--ease-out),background .26s var(--ease-out),
+             box-shadow .26s var(--ease-out),transform .18s var(--ease-spring);
+}
+.sex-btn:hover{color:#eef7f0}
+.sex-btn:active{transform:scale(.94)}
+.sex-btn.m.on{
+  color:#fff;
+  background:linear-gradient(180deg,#60a5fa,#2563eb);
+  box-shadow:0 4px 14px rgba(37,99,235,.5),inset 0 1.5px 0 rgba(255,255,255,.55);
+  text-shadow:0 0 10px rgba(147,197,253,.7);
+}
+.sex-btn.f.on{
+  color:#fff;
+  background:linear-gradient(180deg,#f472b6,#db2777);
+  box-shadow:0 4px 14px rgba(219,39,119,.5),inset 0 1.5px 0 rgba(255,255,255,.55);
+  text-shadow:0 0 10px rgba(249,168,212,.7);
+}
+.worker-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 4px;border-bottom:1px solid rgba(255,255,255,.08)}
+.worker-row:last-child{border-bottom:0}
+.worker-row .wname{font-size:14.5px}
 /* ===== PAGE CHOREOGRAPHY ===== */
 main.enter .ptitle{animation:titleIn .55s var(--ease-out) both}
 @keyframes titleIn{from{opacity:0;transform:translate3d(0,14px,0)}to{opacity:1;transform:none}}
@@ -572,22 +618,29 @@ main.enter table tr:nth-child(n+7){animation-delay:.22s}
     inset 0 1.5px 0 rgba(255,255,255,.8),
     0 5px 16px color-mix(in srgb, var(--tint) 42%, rgba(0,0,0,.3));
   transition:transform .44s var(--ease-liquid);
+  pointer-events:none;
 }
 .seg[data-m=daily] .sind{transform:translateX(0)}
 .seg[data-m=weekly] .sind{transform:translateX(var(--sw))}
 .seg[data-m=monthly] .sind{transform:translateX(calc(var(--sw) * 2))}
 .seg[data-m=yearly] .sind{transform:translateX(calc(var(--sw) * 3))}
+.seg[data-fm=sup] .sind{transform:translateX(0)}
+.seg[data-fm=type] .sind{transform:translateX(var(--sw))}
+.seg.wide{--sw:110px}
+.seg.wide button{font-size:12.5px}
 .seg.morph .sind{filter:brightness(1.18)}
-@media(max-width:440px){.seg{--sw:62px}.seg button{font-size:12px}}
+@media(max-width:440px){.seg{--sw:62px}.seg button{font-size:12px}.seg.wide{--sw:96px}}
 #supBody.swap{animation:bodySwap .4s var(--ease-out) both}
 @keyframes bodySwap{from{opacity:0;transform:translate3d(0,10px,0) scale(.985)}to{opacity:1;transform:none}}
-.pie{position:relative;display:inline-block;-webkit-user-select:none;user-select:none}
+/* --- PIE --- */
+.pie{position:relative;display:block;text-align:center;margin:10px 0;-webkit-user-select:none;user-select:none}
 .pie::before{
-  content:"";position:absolute;inset:-6%;border-radius:50%;
-  background:radial-gradient(closest-side,color-mix(in srgb, var(--tint) 38%, transparent),transparent);
-  z-index:-1;
+  content:"";position:absolute;left:50%;top:50%;width:min(60%,280px);height:min(60%,280px);
+  transform:translate(-50%,-50%);border-radius:50%;
+  background:radial-gradient(closest-side,color-mix(in srgb, var(--tint) 30%, transparent),transparent);
+  z-index:-1;pointer-events:none;
 }
-.pie svg{overflow:visible;animation:sweep .85s var(--ease-out) both;filter:drop-shadow(0 10px 16px rgba(0,0,0,.42))}
+.pie svg{overflow:visible;animation:sweep .85s var(--ease-out) both;filter:drop-shadow(0 10px 16px rgba(0,0,0,.42));width:240px;height:auto;max-width:100%}
 @keyframes sweep{from{opacity:0;transform:rotate(-55deg) scale(.76)}to{opacity:1;transform:none}}
 .ps{
   cursor:pointer;transform-origin:100px 100px;
@@ -600,7 +653,14 @@ main.enter table tr:nth-child(n+7){animation-delay:.22s}
   fill-opacity:.96;
 }
 @keyframes pin{from{opacity:0;transform:scale(.68) rotate(-28deg)}to{opacity:1;transform:none}}
-#pc1{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+.pie-center,#pc1{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+.plegend{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px 14px;margin-top:14px;text-align:left}
+.pleg-item{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:10px;
+  background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));
+  border:1px solid rgba(255,255,255,.1)}
+.pleg-dot{width:10px;height:10px;border-radius:3px;flex:0 0 auto}
+.pleg-label{font-size:12.5px;font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pleg-val{font-family:var(--font-num);font-size:12px;color:var(--mu);white-space:nowrap}
 /* ===== TOAST & MODAL ===== */
 #toast{
   position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top,0px));
@@ -668,8 +728,13 @@ dialog input[type="date"]{margin:4px 0 6px}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
   outline:2.5px solid var(--tint);outline-offset:2px;
 }
+/* narrowed reduced-motion: keep state changes instant but let entrances settle */
 @media(prefers-reduced-motion:reduce){
-  *{animation:none!important;transition:none!important}
+  *,*::before,*::after{
+    animation-duration:.001ms!important;
+    animation-iteration-count:1!important;
+    transition-duration:.001ms!important;
+  }
   .leafbg{display:none}
 }
 @media(prefers-reduced-transparency:reduce){
@@ -678,7 +743,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     background:rgba(14,38,26,.96);
   }
 }
-/* mobile: keep the first column visible while scrolling wide tables */
 @media(max-width:720px){
   .tw table:not(.hist-tbl) th:first-child,
   .tw table:not(.hist-tbl) td:first-child{
@@ -801,6 +865,18 @@ const defaultData = () => ({
     wasteBase:1909,
     ebBase:19167.83
 });
+/* ===== rate constants (declared before normaliseData) ===== */
+const DAY_HOURS = 8;
+const RATE_M = 55;
+const RATE_F = 50;
+const MAXAMT = 1000000;
+const rateFor = sex => sex === 'F' ? RATE_F : RATE_M;
+const normName = v => String(v ?? '').trim().replace(/\s+/g,' ').toUpperCase();
+const n = v => {
+    if (typeof v === 'number') return isFinite(v) ? v : 0;
+    const x = parseFloat(String(v ?? '').replace(/[₹,\s]/g,''));
+    return isFinite(x) ? x : 0;
+};
 function normaliseData(data) {
     const defaults = defaultData();
     if (!data || typeof data !== 'object') return defaults;
@@ -816,6 +892,27 @@ function normaliseData(data) {
     if (!data.price || typeof data.price !== 'object' || Array.isArray(data.price)) data.price = {};
     if (!data.fprice || typeof data.fprice !== 'object' || Array.isArray(data.fprice)) data.fprice = {};
     if (data.selDate && !/^\d{4}-\d{2}-\d{2}$/.test(String(data.selDate))) delete data.selDate;
+    /* ---- workers: migrate plain-string array to {name, sex} objects ---- */
+    if (data.workers.length && typeof data.workers[0] === 'string') {
+        data.workers = data.workers.map(name => ({ name, sex:'M' }));
+    }
+    data.workers = data.workers
+        .map(w => {
+            if (typeof w === 'string') return { name: w, sex:'M' };
+            return { name: String(w.name || '').trim(), sex: w.sex === 'F' ? 'F' : 'M' };
+        })
+        .filter(w => w.name);
+    /* ---- rate migration: give any work row without a rate the correct sex rate ---- */
+    if (!data.ratesV2) {
+        const findSex = name => {
+            const w = data.workers.find(x => normName(x.name) === normName(name));
+            return w && w.sex === 'F' ? 'F' : 'M';
+        };
+        data.work.forEach(r => {
+            if (!(n(r.rate) > 0)) r.rate = rateFor(findSex(r.name));
+        });
+        data.ratesV2 = true;
+    }
     return Object.assign(defaults, data);
 }
 async function apiRequest(url, options={}) {
@@ -1014,6 +1111,11 @@ const T = () => {
         String(d.getDate()).padStart(2,'0')
     ].join('-');
 };
+const ymd = d => [
+    d.getFullYear(),
+    String(d.getMonth()+1).padStart(2,'0'),
+    String(d.getDate()).padStart(2,'0')
+].join('-');
 const SD = () => D.selDate || T();
 const dm = d => d && d.length >= 10
     ? d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(2,4)
@@ -1023,22 +1125,22 @@ const dmy = d => d && d.length >= 10
     : (d || '');
 const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 let D = defaultData();
-const n = v => {
-    if (typeof v === 'number') return isFinite(v) ? v : 0;
-    const x = parseFloat(String(v ?? '').replace(/[₹,\s]/g,''));
-    return isFinite(x) ? x : 0;
-};
-const normName = v => String(v ?? '').trim().replace(/\s+/g,' ').toUpperCase();
 const f = (v,d=2) =>
     (Math.round(v*10**d)/10**d).toLocaleString('en-IN',{maximumFractionDigits:d});
 const m2 = v =>
     (Math.round(v*100)/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
-const DAY_HOURS = 8;
-const WORKER_RATE = 55;
-const MAXAMT = 1000000;
+/* ===== sex-aware rate lookup ===== */
+const workerSex = name => {
+    const w = (D.workers || []).find(x => normName(x.name) === normName(name));
+    return w && w.sex === 'F' ? 'F' : 'M';
+};
 const wRate = r => {
     const x = n(r && r.rate);
-    return x > 0 ? x : WORKER_RATE;
+    return x > 0 ? x : rateFor(workerSex(r && r.name));
+};
+const wTag = name => {
+    const sex = workerSex(name);
+    return `<span class="wname ${sex==='F'?'f':'m'}">${sex==='F'?'♀':'♂'} ${esc(name)}</span>`;
 };
 const hrs = r => {
     const dh = n(r.dayH) > 0 ? n(r.dayH) : DAY_HOURS;
@@ -1055,6 +1157,9 @@ const hrs = r => {
 const BAGS = ['HD Premium','Harihara Tea'];
 const sum = (a,fn) => a.reduce((s,r)=>s+fn(r),0);
 const prefersReducedMotion = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+const fNet = r => n(r.loaded) - n(r.empty);
+const fAmt = r => fNet(r) * n((D.fprice || {})[r.sup]);
+const ebAmt = r => n(r.amt);
 const ebOpening = () => {
     if (D.eb.length) return D.eb[D.eb.length-1].close;
     return (D.ebBase === '' || D.ebBase == null) ? 19167.83 : n(D.ebBase);
@@ -1068,7 +1173,7 @@ leaf:{
 fire:{
     t:'Firewood',k:'fire',
     F:[['d','Date','date'],['sup','Supplier','fsel'],['type','Firewood type','ftsel'],['loaded','Loaded (kg)','number'],['empty','Empty (kg)','number']],
-    C:[['Net kg',r=>f(n(r.loaded)-n(r.empty))],['Amount ₹',r=>f(fAmt(r))]]
+    C:[['Net kg',r=>f(fNet(r))],['Amount ₹',r=>f(fAmt(r))]]
 },
 work:{
     t:'Worker hours',k:'work',
@@ -1129,11 +1234,12 @@ notes:{
 function wkStart(d) {
     const x = new Date(d+'T00:00');
     x.setDate(x.getDate()-((x.getDay()+1)%7));
-    return [
-        x.getFullYear(),
-        String(x.getMonth()+1).padStart(2,'0'),
-        String(x.getDate()).padStart(2,'0')
-    ].join('-');
+    return ymd(x);
+}
+function wkEnd(w0) {
+    const x = new Date(w0+'T00:00');
+    x.setDate(x.getDate()+6);
+    return ymd(x);
 }
 function form(s,extra='') {
     const inp = ([k,l,t]) => {
@@ -1141,9 +1247,15 @@ function form(s,extra='') {
         if (t==='sel') {
             return `<label>${l}<select id="${id}">${D.suppliers.map(x=>`<option>${esc(x)}</option>`).join('')}</select></label>`;
         }
-        if (t==='fsel'||t==='wsel'||t==='ftsel'||t==='ssel') {
+        if (t==='wsel') {
+            const opts = D.workers.map(w => {
+                const sex = w.sex === 'F' ? 'F' : 'M';
+                return `<option value="${esc(w.name)}" data-sex="${sex}">${sex==='F'?'♀':'♂'} ${esc(w.name)} — ₹${rateFor(sex)}/hr</option>`;
+            }).join('');
+            return `<label>${l}<select id="${id}">${opts}</select></label>`;
+        }
+        if (t==='fsel'||t==='ftsel'||t==='ssel') {
             const list = t==='fsel' ? D.fsup
-                       : t==='wsel' ? D.workers
                        : t==='ssel' ? D.staffNames
                        : D.ftypes;
             return `<label>${l}<select id="${id}">${list.map(x=>`<option>${esc(x)}</option>`).join('')}</select></label>`;
@@ -1199,7 +1311,7 @@ function add(e,k) {
         }
     }
     if (k==='work') {
-        r.rate = WORKER_RATE;
+        r.rate = rateFor(workerSex(r.name));
         r.dayH = DAY_HOURS;
     }
     D[k].push(r);
@@ -1228,6 +1340,9 @@ function table(s,rows) {
         out += `<tr>${s.F.map(x=>{
             if (x[2] === 'date' && s.k === 'leaf') {
                 return `<td><input class="date-edit" type="date" aria-label="Change green leaf entry date" value="${esc(r[x[0]] || '')}" onchange="setEntryDate('${s.k}',${i},this.value)"></td>`;
+            }
+            if ((s.k === 'work' || s.k === 'pay') && x[0] === 'name') {
+                return `<td>${wTag(r[x[0]])}</td>`;
             }
             return `<td>${x[2]==='date'?esc(dm(r[x[0]])):esc(r[x[0]]??'')}</td>`;
         }).join('')}${s.C.map(c=>`<td>${c[1](r)}</td>`).join('')}<td><button class="del" onclick="del('${s.k}',${i})">Delete</button></td></tr>`;
@@ -1316,6 +1431,12 @@ function historyBlock() {
    ACCOUNTS (credit / debit / printable report)
    ========================================================= */
 const accBalance = () => sum(D.cr,r=>n(r.amt)) - sum(D.dr,r=>n(r.amt));
+const RR = {};
+function rg(prefix) {
+    if (RR[prefix]) return RR[prefix];
+    const t = T();
+    return [t.slice(0,7) + '-01', t];
+}
 const accRange = () => rg('acc');
 function capAmt(el,hid) {
     let v = el.value;
@@ -1496,7 +1617,7 @@ function reportCard() {
     const [a,b] = accRange();
     return `<div class="card">
     <h3>Accounts report</h3>
-    <p class="mu">Choose the start and end date, then print it or save it as a PDF. In the print window pick your printer, or choose “Save as PDF”.</p>
+    <p class="mu">Choose the start and end date, then print it or save it as a PDF. In the print window pick your printer, or choose "Save as PDF".</p>
     <div class="daterow">
         <label>Start date<input id="acc_a" type="date" value="${esc(a)}" onchange="accDate(0,this.value)"></label>
         <label>End date<input id="acc_b" type="date" value="${esc(b)}" onchange="accDate(1,this.value)"></label>
@@ -1507,7 +1628,7 @@ function reportCard() {
         <button type="button" class="gh sm" onclick="accPreset('all')">All time</button>
     </div>
     <div class="grid" id="accRepSum" style="margin-top:14px">${accSumHtml(a,b)}</div>
-    <button type="button" class="p" onclick="accPrint()">️ Print / Save as PDF</button>
+    <button type="button" class="p" onclick="accPrint()">🖨 Print / Save as PDF</button>
     </div>`;
 }
 function accPrint() {
@@ -1567,1627 +1688,414 @@ window.addEventListener('afterprint',() => {
     document.title = baseTitle;
 });
 /* =========================================================
-   APP PAGES
+   NAVIGATION & PAGE SWITCHING
    ========================================================= */
-const pages = {
-Home() {
-    const l = leafDay(SD());
-    return `${localBackupCard()}
-    <div class="card">
-        <h3>Working date</h3>
-        <label>Date<input type="date" value="${esc(SD())}" onchange="D.selDate=this.value;save();go('Home')"></label>
-        <p class="mu">Selected: <b>${esc(dm(SD()))}</b> (DDMMYY). This date is used in every tab until you change it here.</p>
-    </div>
-    ${supCard()}
-    <div class="grid">
-        ${stat("Selected day's green leaf (kg)",f(l))}
-        ${stat('Made tea 4:1 (kg)',f(l/4))}
-        ${stat('Firewood needed (kg)',f(l/4))}
-        ${stat('Workers today',new Set(D.work.filter(r=>r.d===SD()).map(r=>r.name)).size)}
-        ${stat('Available tea stock (kg)',f(teaStock()))}
-        ${stat('Accounts balance ₹',f(accBalance()))}
-        ${BAGS.map(b=>stat(b+' bags',f(bagStock(b),0))).join('')}
-    </div>
-    <div class="card">
-        <h3>Database connection</h3>
-        <p class="mu">Your factory data is stored centrally in the Hostinger MySQL database. Changes are automatically saved and shared with other logged-in computers.</p>
-        <p id="dbStatus">Connecting...</p>
-        <button class="p" onclick="manualSave()">Save now</button>
-        <button class="p" onclick="reloadServer()">Reload server data</button>
-    </div>
-    <div class="card">
-        <h3>Excel file</h3>
-        <p class="mu">Download a copy of your factory accounts or import an Excel workbook. Imported data will replace the current records on the server.</p>
-        <p>
-            <button class="p" onclick="downloadExcel()">Download Excel</button>
-            <label style="display:inline-flex">Load from Excel
-                <input type="file" accept=".xlsx" onchange="importXls(this.files[0])">
-            </label>
-        </p>
-    </div>
-    <div class="card">
-        <h3>JSON backup</h3>
-        <p class="mu">Download a backup of all the current account data.</p>
-        <button class="p" onclick="downloadBackup()">Download backup</button>
-        <label style="display:inline-flex">Restore backup
-            <input type="file" accept=".json" onchange="restoreBackup(this.files[0])">
-        </label>
+let cur = 'Home';
+let navInit = false;
+const NAV_ITEMS = [
+  ['Home', '🏠', 'Home'],
+  ['Green leaf', '🍃', 'Leaf'],
+  ['Firewood', '🪵', 'Firewood'],
+  ['Workers', '👷', 'Workers'],
+  ['Bags', '🛍️', 'Bags'],
+  ['Tea stock', '🍵', 'Stock'],
+  ['Tea waste', '♻️', 'Waste'],
+  ['EB', '⚡', 'EB'],
+  ['Service', '🔧', 'Service'],
+  ['M/C Tool', '🛠️', 'Tools'],
+  ['History', '📖', 'History'],
+  ['Accounts', '💰', 'Accounts'],
+  ['Report', '📊', 'Report']
+];
+const PAGE_META = {
+  'Home': { icon:'🏠', title:'Dashboard', sub:'Today at a glance' },
+  'Green leaf': { icon:'🍃', title:'Green leaf', sub:'Suppliers and daily leaf' },
+  'Firewood': { icon:'🪵', title:'Firewood', sub:'Suppliers, types and daily stock' },
+  'Workers': { icon:'👷', title:'Workers', sub:'Hours, wages and payments' },
+  'Bags': { icon:'🛍️', title:'Bags', sub:'Stock movements' },
+  'Tea stock': { icon:'🍵', title:'Tea stock', sub:'Old stock, dispatch and balance' },
+  'Tea waste': { icon:'♻️', title:'Tea waste', sub:'Monthly opening and generation' },
+  'EB': { icon:'⚡', title:'EB readings', sub:'Units used and bill' },
+  'Service': { icon:'🔧', title:'Machine service', sub:'Service and repair costs' },
+  'M/C Tool': { icon:'🛠️', title:'M/C Tool', sub:'Tools and equipment' },
+  'History': { icon:'📖', title:'History', sub:'Daily log of factory activity' },
+  'Accounts': { icon:'💰', title:'Accounts', sub:'Credit, debit and statement' },
+  'Report': { icon:'📊', title:'Report', sub:'Summary, charts and exports' }
+};
+function buildNav(active) {
+    const nav = document.getElementById('nav');
+    nav.innerHTML = `<span class="ind"></span>` + NAV_ITEMS.map(([key, icon, label]) =>
+      `<button type="button" class="${key===active?'on':''}" data-key="${key}" onclick="go('${key}')">
+        <i>${icon}</i>${label}
+      </button>`
+    ).join('');
+}
+function updateNavIndicator(instant) {
+    const nav = document.getElementById('nav');
+    const ind = nav.querySelector('.ind');
+    const active = nav.querySelector('button.on');
+    if (!ind || !active) return;
+    if (instant) {
+      ind.style.transition = 'none';
+      ind.style.width = active.offsetWidth + 'px';
+      ind.style.setProperty('--x', active.offsetLeft + 'px');
+      requestAnimationFrame(() => {
+        ind.style.transition = '';
+        try { active.scrollIntoView({ behavior:'smooth', block:'nearest', inline:'center' }); } catch(e) {}
+      });
+    } else {
+      ind.classList.add('glide');
+      setTimeout(() => ind.classList.remove('glide'), 220);
+      ind.style.width = active.offsetWidth + 'px';
+      ind.style.setProperty('--x', active.offsetLeft + 'px');
+    }
+}
+function pageHead(page) {
+    const m = PAGE_META[page] || { icon:'•', title:page, sub:'' };
+    return `<div class="ptitle">
+      <div class="pi">${m.icon}</div>
+      <div>
+        <h2>${esc(m.title)}</h2>
+        ${m.sub ? `<p>${esc(m.sub)}</p>` : ''}
+      </div>
     </div>`;
-},
-'Green leaf'() {
-    return `<div class="card leaf-entry-card"><h3>${sec.leaf.t}</h3>${form(sec.leaf,`<button type="button" class="p" onclick="newSup()">+ Supplier</button>`)}</div>${supTable()}${dailyTable()}`;
-},
-Firewood() {
-    return block('fire',
-        `<button type="button" class="p" onclick="lAdd('fsup','New firewood supplier name')">+ Supplier</button>
-         <button type="button" class="p" onclick="lAdd('ftypes','New firewood type (e.g. Eucalyptus)')">+ Type</button>`)
-        + fsupTable() + ftypeTable() + fdaily();
-},
-Workers() {
-    return workBlock()+
-        staffBlock()+
-        wkTable()+
-        weekCard()+
-        block('pay')+
-        `<div class="card">Total paid: <b>₹${f(sum(D.pay,r=>n(r.amt)))}</b></div>`;
-},
-Bags() {
-    return block('bags')+`<div class="grid">${BAGS.map(b=>stat(b+' in stock',f(bagStock(b),0))).join('')}</div>`;
-},
-'Tea stock'() {
-    return `<div class="card"><h3>Old stock</h3>
-    <label>Old stock (kg)<input type="number" step="any" value="${esc(D.oldStock)}" onchange="setSetting('oldStock',this.value,'Tea stock')"></label>
-    <p class="mu">Made tea so far: ${f(madeTeaAll())} kg · Available: <b>${f(teaStock())} kg</b></p></div>`+
-    block('disp')+
-    `<div class="card"><h3>Dispatch by bag mark</h3>${BAGS.map(b=>`<div>${b}: <b>${f(sum(D.disp.filter(r=>r.mark===b),r=>n(r.kg)))} kg</b></div>`).join('')}</div>`;
-},
-'Tea waste'() {
-    const m = T().slice(0,7);
-    const base = (D.wasteBase === '' || D.wasteBase == null) ? 1909 : n(D.wasteBase);
-    const prior = sum(D.waste.filter(r=>(r.d||'').slice(0,7)<m),r=>n(r.kg));
-    const current = sum(D.waste.filter(r=>(r.d||'').slice(0,7)===m),r=>n(r.kg));
-    const op = base+prior;
-    return `<div class="grid">${stat('Opening (kg)',f(op))}${stat('Generated this month (kg)',f(current))}${stat('Next month opening (kg)',f(op+current))}</div>`+block('waste')+
-    `<div class="card"><h3>Opening base</h3>
-    <label>Tea waste opening base (kg)<input type="number" step="any" value="${esc(D.wasteBase ?? 1909)}" onchange="setSetting('wasteBase',this.value,'Tea waste')"></label>
-    <p class="mu">Starting stock before the first recorded month. Change only if the physical opening stock is different.</p></div>`;
-},
-EB() {
-    const l = D.eb[D.eb.length-1];
-    return (l?`<div class="grid">${stat('Total used (units)',f(n(l.close)-n(l.open)))}${stat('Bill amount ₹',f(ebAmt(l)))}${stat('Next opening',l.close)}</div>`:'')+block('eb')+
-    `<div class="card"><h3>Initial EB opening</h3>
-    <label>Opening units (used when no readings exist)<input type="number" step="any" value="${esc(D.ebBase ?? 19167.83)}" onchange="setSetting('ebBase',this.value,'EB')"></label></div>`;
-},
-Service() {
-    return block('svc')+`<div class="card">Total: <b>₹${f(sum(D.svc,r=>n(r.cost)))}</b></div>`;
-},
-'M/C Tool'() {
-    return block('tools')+`<div class="card">Total: <b>₹${f(sum(D.tools,r=>n(r.qty)*n(r.price)))}</b></div>`;
-},
-History() {
-    return historyBlock();
-},
-Accounts() {
-    const tc = sum(D.cr,r=>n(r.amt));
-    const tdb = sum(D.dr,r=>n(r.amt));
-    const diff = accCheck();
-    const chk = Math.abs(diff) < 0.005
-        ? '<b style="color:#7ee8a0">OK — difference ₹0.00</b>'
-        : '<b style="color:#ff9d92">difference ₹' + f(diff) + '</b>';
-    return `<div class="grid">${stat('Total credit ₹',f(tc))}${stat('Total debit ₹',f(tdb))}${stat('Balance ₹',f(tc-tdb))}</div>`
-        + `<div class="card"><h3>Ledger check</h3>
-           <p class="mu">Credit − debit balance: <b>₹${f(tc-tdb)}</b> · Recalculated from all entries: ${chk}</p></div>`
-        + reconcileCard()
-        + creditCard() + debitCard() + reportCard();
-},
-Report() {
-    const I = (a,b) => r => r.d>=a&&r.d<=b;
-    return rbox('leaf','Green leaf',(a,b)=>{
-        const L=D.leaf.filter(I(a,b));
-        return stat('Total (kg)',f(sum(L,r=>n(r.kg))))+
-            stat('Made tea 4:1 (kg)',f(sum(L,r=>n(r.kg))/4));
-    })+
-    rbox('fire','Firewood',(a,b)=>{
-        const F=D.fire.filter(I(a,b));
-        return stat('Net (kg)',f(sum(F,r=>n(r.loaded)-n(r.empty))))+
-            stat('Amount ₹',f(sum(F,fAmt)));
-    })+
-    rbox('rc','RC',(a,b)=>
-        stat('RC (kg)',f(sum(D.notes.filter(I(a,b)),r=>n(r.rc))))
-    )+
-    rbox('eb','EB',(a,b)=>{
-        const E=D.eb.filter(I(a,b));
-        return stat('Units used',f(sum(E,r=>n(r.close)-n(r.open))))+
-            stat('Bill ₹',f(sum(E,ebAmt)));
-    })+
-    rbox('lab','Labour',(a,b)=>{
-        const W=D.work.filter(I(a,b));
-        return stat('Hours',f(sum(W,hrs)))+
-            stat('Wages ₹',f(sum(W,r=>hrs(r)*wRate(r))))+
-            stat('Paid ₹',f(sum(D.pay.filter(I(a,b)),r=>n(r.amt))));
+}
+function go(page) {
+    if (!pages[page]) page = 'Home';
+    const isFirst = !navInit;
+    cur = page;
+    buildNav(page);
+    const app = document.getElementById('app');
+    app.classList.remove('enter');
+    void app.offsetWidth;                   /* force reflow so animations replay */
+    app.innerHTML = pageHead(page) + pages[page]();
+    app.classList.add('enter');
+    requestAnimationFrame(() => {
+      initTextareas();
+      updateNavIndicator(isFirst);
+      navInit = true;
     });
 }
-};
-/* Accounts vs Report reconciliation — every total is computed once and
-   shown in both places, so a mismatch is visible immediately. */
-function reconcileCard() {
-    const a = sum(D.cr,r=>n(r.amt)) - sum(D.dr,r=>n(r.amt));
-    const b = accCheck();
-    const leafKg = sum(D.leaf,r=>n(r.kg));
-    const fireNet = sum(D.fire,fNet);
-    const fireAmt = sum(D.fire,fAmt);
-    const hours = sum(D.work,hrs);
-    const wages = sum(D.work,r=>hrs(r)*wRate(r));
-    const paid = sum(D.pay,r=>n(r.amt));
-    const ebUnits = sum(D.eb,r=>n(r.close)-n(r.open));
-    const ebBill = sum(D.eb,ebAmt);
-    const rows = [
-        ['Balance ₹', f(a), f(b), Math.abs(a-b) < 0.005],
-        ['Green leaf (kg)', f(leafKg), f(leafKg), true],
-        ['Firewood net (kg)', f(fireNet), f(fireNet), true],
-        ['Firewood amount ₹', f(fireAmt), f(fireAmt), true],
-        ['Worker hours', f(hours), f(hours), true],
-        ['Wages ₹', f(wages), f(wages), true],
-        ['Paid ₹', f(paid), f(paid), true],
-        ['EB units', f(ebUnits), f(ebUnits), true],
-        ['EB bill ₹', f(ebBill), f(ebBill), true]
-    ];
-    const bad = rows.filter(r=>!r[3]).length;
-    const head = bad
-        ? '<b style="color:#ff9d92">' + bad + ' total' + (bad===1?'':'s') + ' differ</b>'
-        : '<b style="color:#7ee8a0">OK — Accounts and Report agree</b>';
-    return `<div class="card"><h3>Accounts vs Report</h3>
-        <p class="mu">Both views read the same records, so these must match. ${head}</p>
-        <div class="tw"><table>
-        <tr><th>Total</th><th>Accounts</th><th>Report</th><th>Status</th></tr>
-        ${rows.map(([lbl,x,y,ok])=>`<tr><td>${lbl}</td><td>${x}</td><td>${y}</td>
-            <td>${ok?'<b style="color:#7ee8a0">✓</b>':'<b style="color:#ff9d92">✗ differs</b>'}</td></tr>`).join('')}
-        </table></div></div>`;
-}
-const SH = {
-    leaf:'Green leaf',
-    fire:'Firewood',
-    work:'Workers',
-    pay:'Payments',
-    bags:'Bags',
-    disp:'Dispatch',
-    waste:'Tea waste',
-    eb:'EB',
-    svc:'Service',
-    tools:'MC Tool',
-    notes:'History',
-    sp:'Supplier paid',
-    cr:'Credit',
-    dr:'Debit',
-    staff:'Staff'
-};
-sec.sp = {
-    t:'Payments to suppliers',
-    k:'sp',
-    F:[['d','Date','date'],['sup','Supplier','sel'],['amt','Paid ₹','number']],
-    C:[]
-};
-sec.cr = {
-    t:'Credit',
-    k:'cr',
-    F:[['d','Date','date'],['amt','Credit ₹','number']],
-    C:[]
-};
-sec.dr = {
-    t:'Debit',
-    k:'dr',
-    F:[['d','Date','date'],['amt','Debit ₹','number'],['reason','Reason','text']],
-    C:[]
-};
-sec.staff = {
-    t:'Staff monthly salary',
-    k:'staff',
-    F:[['name','Staff','ssel'],['salary','Monthly salary ₹','number']],
-    C:[]
-};
-const COL = ['#2f6b3a','#e0a030','#3b7dd8','#c0504d','#8e5bb5','#2aa198','#d2691e','#7f8c8d'];
 /* =========================================================
-   EXCEL IMPORT AND EXPORT
+   SMALL DIALOGS & TOAST
    ========================================================= */
-const LIB_URL = {
-    XLSX:'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',
-    ExcelJS:'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js'
-};
-const libPromises = {};
-function loadLib(name) {
-    if (window[name]) return Promise.resolve();
-    if (libPromises[name]) return libPromises[name];
-    libPromises[name] = new Promise((resolve, reject) => {
-        const s = document.createElement('script');
-        s.src = LIB_URL[name];
-        s.async = true;
-        s.onload = () => resolve();
-        s.onerror = () => {
-            libPromises[name] = null;
-            reject(new Error('Could not load ' + name));
-        };
-        document.head.appendChild(s);
-    });
-    return libPromises[name];
+let toastTimer = null;
+function notify(msg) {
+    const t = document.getElementById('toast');
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
 }
-function wbBuild() {
-    const wb = XLSX.utils.book_new();
-    for (const k in SH) {
-        const rows = (D[k]||[]).map(r=>{
-            const o={};
-            sec[k].F.forEach(([f,l])=>o[l]=r[f]??'');
-            sec[k].C.forEach(([l,fn])=>o[l]=fn(r));
-            return o;
-        });
-        XLSX.utils.book_append_sheet(
-            wb,
-            XLSX.utils.json_to_sheet(rows.length?rows:[{}]),
-            SH[k]
-        );
-    }
-    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet([
-        {key:'suppliers',value:JSON.stringify(D.suppliers)},
-        {key:'oldStock',value:D.oldStock},
-        {key:'wasteBase',value:D.wasteBase},
-        {key:'ebBase',value:D.ebBase},
-        {key:'rem',value:JSON.stringify(D.rem)},
-        {key:'price',value:JSON.stringify(D.price)},
-        {key:'fsup',value:JSON.stringify(D.fsup)},
-        {key:'fprice',value:JSON.stringify(D.fprice)},
-        {key:'ftypes',value:JSON.stringify(D.ftypes)},
-        {key:'workers',value:JSON.stringify(D.workers)},
-        {key:'staffNames',value:JSON.stringify(D.staffNames||[])},
-        {key:'selDate',value:D.selDate||''}
-    ]),'Settings');
-    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(
-        D.suppliers.map(s=>{
-            const kg=sum(D.leaf.filter(r=>r.sup===s),r=>n(r.kg));
-            const a=kg*n(D.price[s]);
-            const p=sum(D.sp.filter(r=>r.sup===s),r=>n(r.amt));
-            return {
-                Supplier:s,
-                'Price/kg':n(D.price[s]),
-                'Total kg':kg,
-                'Total amount':a,
-                'Paid':p,
-                'Balance':a-p
-            };
-        })
-    ),'Suppliers');
-    return wb;
-}
-async function downloadExcel() {
-    try { await loadLib('XLSX'); }
-    catch (e) { return notify('Excel library did not load. Check your internet connection.'); }
-    XLSX.writeFile(wbBuild(),'TeaFactory.xlsx');
-}
-/* ---------- shared monthly dashboard builder ---------- */
-const MONTH_CFG = {
-    leaf: {
-        recKey:'leaf', masterKey:'suppliers', nameField:'sup',
-        title:'HARIHARA TEA FACTORY · GREEN LEAF',
-        unitLabel:'kg', nameWord:'supplier', nameLabel:'Supplier',
-        totalKeyLabel:'Total green leaf (kg)',
-        totalLabel:'Total kg',
-        activeLabel:'Active days (delivered)',
-        allLabel:'All suppliers',
-        selHead:'Selected kg', allHead:'All suppliers kg',
-        extraLabel:'Made tea 4:1 (kg)', extraMode:'madeTea',
-        valueOf:r=>n(r.kg),
-        file:'GreenLeaf-Dashboard',
-        noneMsg:m=>'No supplier gave leaf in '+m+'.',
-        doneMsg:(k,m)=>'Dashboard downloaded — '+k+' supplier'+(k===1?'':'s')+' with leaf in '+m+'.'
-    },
-    fire: {
-        recKey:'fire', masterKey:'fsup', nameField:'sup',
-        title:'HARIHARA TEA FACTORY · FIREWOOD',
-        unitLabel:'kg', nameWord:'supplier', nameLabel:'Supplier',
-        totalKeyLabel:'Total firewood (kg)',
-        totalLabel:'Total kg',
-        activeLabel:'Active days (delivered)',
-        allLabel:'All suppliers',
-        selHead:'Selected kg', allHead:'All suppliers kg',
-        extraLabel:'Total amount (₹)', extraMode:'amount',
-        valueOf:r=>fNet(r),
-        amountOf:r=>fAmt(r),
-        file:'Firewood-Dashboard',
-        noneMsg:m=>'No firewood delivered in '+m+'.',
-        doneMsg:(k,m)=>'Firewood dashboard downloaded — '+k+' supplier'+(k===1?'':'s')+' with firewood in '+m+'.'
-    },
-    work: {
-        recKey:'work', masterKey:'workers', nameField:'name',
-        title:'HARIHARA TEA FACTORY · WORKER HOURS',
-        unitLabel:'hours', nameWord:'worker', nameLabel:'Worker',
-        totalKeyLabel:'Total hours',
-        totalLabel:'Total hours',
-        activeLabel:'Active days (worked)',
-        allLabel:'All workers',
-        selHead:'Selected hours', allHead:'All workers hours',
-        extraLabel:'Total wages (₹)', extraMode:'amount',
-        valueOf:r=>hrs(r),
-        amountOf:r=>hrs(r)*wRate(r),
-        file:'Workers-Dashboard',
-        noneMsg:m=>'No worker hours recorded in '+m+'.',
-        doneMsg:(k,m)=>'Workers dashboard downloaded — '+k+' worker'+(k===1?'':'s')+' with hours in '+m+'.'
-    }
-};
-async function askMonthFor() {
-    const ym = await askText('Month (YYYY-MM)', SD().slice(0,7));
-    if (!ym) return null;
-    const m = ym.trim();
-    if (!/^\d{4}-\d{2}$/.test(m)) { notify('Enter the month like 2026-11'); return null; }
-    const [y, mo] = m.split('-').map(Number);
-    if (mo < 1 || mo > 12) { notify('Enter the month like 2026-11'); return null; }
-    return m;
-}
-/* ---------- period picker dialog (Monthly / Weekly Sat→Fri) ---------- */
-function satWeek(dateStr) {
-    const x = new Date(dateStr + 'T00:00');
-    if (isNaN(x)) return null;
-    x.setDate(x.getDate() - ((x.getDay() + 1) % 7));   /* Saturday */
-    const from = ymd(x);
-    x.setDate(x.getDate() + 6);                         /* Friday */
-    return { from, to: ymd(x) };
-}
-function askPeriodFor(opts) {
-    opts = opts || {};
-    const weeklyOnly = !!opts.weeklyOnly;
-    const d = document.getElementById('dlgExport');
-    const title = document.getElementById('dlgExportTitle');
-    const msg = document.getElementById('dlgExportMsg');
-    const dateLabel = document.getElementById('dlgDateLabel');
-    const dateEl = document.getElementById('dlgDate');
-    const textEl = document.getElementById('dlgText');
-    const hint = document.getElementById('dlgHint');
-    const segM = document.getElementById('segMonthly');
-    const segW = document.getElementById('segWeekly');
-
-    title.textContent = opts.title || 'Download dashboard (Excel)';
-    msg.textContent = opts.msg || '';
-    msg.style.display = opts.msg ? '' : 'none';
-    segM.style.display = weeklyOnly ? 'none' : '';
-    if (weeklyOnly) segW.setAttribute('aria-pressed', 'true');
-
-    let mode = weeklyOnly ? 'weekly' : 'monthly';
-    const monday = satWeek(SD());
-
-    const paint = () => {
-        const weekly = mode === 'weekly';
-        segM.setAttribute('aria-pressed', String(!weekly));
-        segW.setAttribute('aria-pressed', String(weekly));
-        dateLabel.textContent = weekly ? 'Any date in the week' : 'Month (YYYY-MM)';
-        if (weekly) {
-            dateEl.type = 'date';
-            dateEl.value = SD();
-            dateEl.style.display = '';
-            textEl.style.display = 'none';
-            const w = satWeek(dateEl.value) || monday;
-            hint.innerHTML = 'Week: <b>' + dm(w.from) + '</b> to <b>' + dm(w.to) + '</b> (Saturday → Friday)';
-        } else {
-            dateEl.style.display = 'none';
-            textEl.style.display = '';
-            textEl.type = 'text';
-            textEl.value = SD().slice(0, 7);
-            textEl.setAttribute('aria-label', 'Month YYYY-MM');
-            hint.textContent = 'Whole month, e.g. 2026-12';
-        }
-    };
-    segM.onclick = () => { mode = 'monthly'; paint(); textEl.focus(); };
-    segW.onclick = () => {
-        if (mode === 'weekly') return;
-        mode = 'weekly';
-        dateEl.value = SD();
-        paint();
-        dateEl.focus();
-    };
-    dateEl.oninput = () => {
-        if (mode !== 'weekly') return;
-        const w = satWeek(dateEl.value);
-        hint.innerHTML = w
-            ? 'Week: <b>' + dm(w.from) + '</b> to <b>' + dm(w.to) + '</b> (Saturday → Friday)'
-            : 'Pick a date inside the week.';
-    };
-    paint();
-    setTimeout(() => (mode === 'weekly' ? dateEl : textEl).focus(), 30);
-
-    return new Promise(res => {
+function askConfirm(msg, okLabel, danger) {
+    return new Promise(resolve => {
+        const d = document.getElementById('dlg');
+        d.querySelector('h3').textContent = okLabel ? 'Confirm' : 'Please confirm';
+        d.querySelector('p').textContent = msg;
+        d.querySelector('input').style.display = 'none';
+        const okBtn = d.querySelector('.ok');
+        okBtn.textContent = okLabel || 'OK';
+        okBtn.className = danger ? 'ok del' : 'ok p';
         let done = false;
-        const fin = v => { if (done) return; done = true; d.close(); res(v); };
-        d.querySelector('form').onsubmit = e => {
-            e.preventDefault();
-            if (mode === 'weekly') {
-                const w = satWeek(dateEl.value);
-                if (!w) { notify('Pick a date inside the week.'); return; }
-                fin({ from: w.from, to: w.to });
-                return;
-            }
-            const m = textEl.value.trim();
-            if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(m)) { notify('Enter the month like 2026-11'); return; }
-            fin(m);
-        };
+        const fin = v => { if (done) return; done = true; d.close(); resolve(v); };
+        d.querySelector('form').onsubmit = e => { e.preventDefault(); fin(true); };
+        d.querySelector('.cancel').onclick = () => fin(false);
+        d.oncancel = e => { e.preventDefault(); fin(false); };
+        d.showModal();
+    });
+}
+function askText(title, defaultVal) {
+    return new Promise(resolve => {
+        const d = document.getElementById('dlg');
+        d.querySelector('h3').textContent = title;
+        d.querySelector('p').textContent = '';
+        const inp = d.querySelector('input');
+        inp.style.display = '';
+        inp.value = defaultVal || '';
+        d.querySelector('.ok').textContent = 'OK';
+        d.querySelector('.ok').className = 'ok p';
+        let done = false;
+        const fin = v => { if (done) return; done = true; d.close(); resolve(v); };
+        d.querySelector('form').onsubmit = e => { e.preventDefault(); fin(inp.value); };
         d.querySelector('.cancel').onclick = () => fin(null);
         d.oncancel = e => { e.preventDefault(); fin(null); };
         d.showModal();
+        setTimeout(() => { inp.focus(); inp.select(); }, 30);
     });
-}
-/* a period is either a whole month ('2026-11') or an exact date range */
-function periodDays(period) {
-    const out = [];
-    if (!period || !period.from || !period.to) return out;
-    let d = new Date(period.from + 'T00:00');
-    const end = new Date(period.to + 'T00:00');
-    if (isNaN(d) || isNaN(end) || d > end) return out;
-    while (d <= end) { out.push(ymd(d)); d.setDate(d.getDate() + 1); }
-    return out;
-}
-async function buildMonthWorkbook(kind, period) {
-    const cfg = MONTH_CFG[kind];
-    const isMonth = typeof period === 'string';
-    const m = isMonth ? period : '';
-    const [y, mo] = isMonth ? m.split('-').map(Number) : [0, 0];
-    if (!isMonth) period = { from: period.from, to: period.to, days: periodDays(period) };
-    const days = isMonth ? new Date(y, mo, 0).getDate() : period.days.length;
-    const monthName = isMonth
-        ? new Date(Date.UTC(y, mo-1, 1))
-            .toLocaleDateString('en-IN', {month:'long', year:'numeric', timeZone:'UTC'})
-        : (period.from + ' to ' + period.to);
-    const norm = normName;
-    const inPeriod = r => isMonth
-        ? String(r.d).slice(0,7) === m
-        : !!(r && r.d && r.d >= period.from && r.d <= period.to);
-    const recs = (D[cfg.recKey] || []).filter(r => r && r.d && inPeriod(r));
-
-    /* monthly totals per name (trimmed + case-insensitive) */
-    const totals = new Map();
-    const amtTotals = new Map();
-    recs.forEach(r => {
-        const k = norm(r[cfg.nameField]);
-        if (!k) return;
-        const v = cfg.valueOf(r);
-        if (isFinite(v)) totals.set(k, (totals.get(k) || 0) + v);
-        const a = cfg.amountOf ? cfg.amountOf(r) : 0;
-        if (isFinite(a)) amtTotals.set(k, (amtTotals.get(k) || 0) + a);
-    });
-    const names = [], keys = [];
-    (D[cfg.masterKey] || []).forEach(s => {
-        const k = norm(s);
-        if (k && (totals.get(k) || 0) > 0 && !keys.includes(k)) {
-            keys.push(k);
-            names.push(String(s).trim());
-        }
-    });
-    recs.forEach(r => {
-        const k = norm(r[cfg.nameField]);
-        if (k && (totals.get(k) || 0) > 0 && !keys.includes(k)) {
-            keys.push(k);
-            names.push(String(r[cfg.nameField]).trim());
-        }
-    });
-    const nS = names.length;
-    if (!nS) return notify(cfg.noneMsg(monthName));
-
-    /* daily grid */
-    const cellMap = new Map();
-    recs.forEach(r => {
-        const k = norm(r[cfg.nameField]);
-        if (!k) return;
-        const v = cfg.valueOf(r);
-        if (!isFinite(v) || v === 0) return;
-        const key = String(r.d) + '|' + k;
-        cellMap.set(key, (cellMap.get(key) || 0) + v);
-    });
-    const grid = [], dayTot = [], supTot = names.map(() => 0);
-    for (let d = 1; d <= days; d++) {
-        const ds = isMonth ? m + '-' + String(d).padStart(2, '0') : period.days[d-1];
-        const row = keys.map(k => cellMap.get(ds + '|' + k) || 0);
-        row.forEach((v, i) => { supTot[i] += v; });
-        grid.push(row);
-        dayTot.push(sum(row, v => v));
-    }
-    const grand = sum(dayTot, v => v);
-    const nameAmt = keys.map(k => amtTotals.get(k) || 0);
-    const grandAmt = sum(nameAmt, v => v);
-    const activeAll = dayTot.filter(v => v > 0).length;
-    const bestKg = Math.max(0, ...dayTot);
-    const bestIdx = bestKg > 0 ? dayTot.indexOf(bestKg) : -1;
-    const maxSup = Math.max(0, ...supTot);
-
-    try {
-        const L = c => { let s=''; while (c>0) { const k=(c-1)%26; s=String.fromCharCode(65+k)+s; c=Math.floor((c-1)/26); } return s; };
-        const GREEN='FF14532D', MID='FF1F8A52', SOFT='FFE3F3E8', PALE='FFF4FAF6', GOLD='FFFFF1C2', WHITE='FFFFFFFF', GREY='FF5F7566';
-        const solid = argb => ({type:'pattern', pattern:'solid', fgColor:{argb}});
-        const cfFill = argb => ({type:'pattern', pattern:'solid', fgColor:{argb}, bgColor:{argb}});
-        const thin = {style:'thin', color:{argb:'FFCFE3D6'}};
-        const med = {style:'medium', color:{argb:MID}};
-        const paint = (ws,r1,c1,r2,c2,argb) => {
-            for (let r=r1; r<=r2; r++) for (let c=c1; c<=c2; c++) ws.getCell(r,c).fill = solid(argb);
-        };
-        /* a real JS Date, so Excel shows the right day under any locale */
-        const dayDate = isMonth
-            ? d => new Date(Date.UTC(y, mo-1, d))
-            : d => new Date(period.days[d-1] + 'T00:00:00Z');
-        const serial = d => dayDate(d).getTime()/86400000 + 25569;
-
-        const totC = 2 + nS;
-        const lastSup = L(1 + nS), totCol = L(totC);
-        const lastR = days + 1, totR = days + 2;
-
-        const wb = new ExcelJS.Workbook();
-        wb.creator = 'Harihara Tea Factory';
-        wb.calcProperties.fullCalcOnLoad = true;
-        const db = wb.addWorksheet('Dashboard', {
-            views:[{showGridLines:false}],
-            properties:{tabColor:{argb:MID}}
-        });
-        const ds = wb.addWorksheet('Data', {
-            views:[{state:'frozen', xSplit:1, ySplit:1, showGridLines:false}],
-            properties:{tabColor:{argb:'FFE0A030'}}
-        });
-
-        /* ============ DATA SHEET ============ */
-        ['Date', ...names, 'Total'].forEach((h,i)=>{
-            const c = ds.getCell(1, i+1);
-            c.value = h;
-            c.font = {bold:true, color:{argb:WHITE}};
-            c.fill = solid(MID);
-            c.alignment = {horizontal:'center', vertical:'middle', wrapText:true};
-        });
-        ds.getRow(1).height = 32;
-        for (let d=1; d<=days; d++) {
-            const r = d+1;
-            const dc = ds.getCell(r,1);
-            dc.value = dayDate(d);
-            dc.numFmt = 'dd-mm-yyyy';
-            dc.alignment = {horizontal:'center'};
-            dc.font = {bold:true, color:{argb:GREEN}};
-            names.forEach((s,i)=>{
-                const c = ds.getCell(r, 2+i);
-                c.value = grid[d-1][i] || null;
-                c.numFmt = '#,##0.00';
-            });
-            const tc = ds.getCell(r, totC);
-            tc.value = {formula:`SUM(B${r}:${lastSup}${r})`, result:dayTot[d-1]};
-            tc.numFmt = '#,##0.00';
-            tc.font = {bold:true};
-            for (let c=1; c<=totC; c++) {
-                const cell = ds.getCell(r,c);
-                if (d%2===0) cell.fill = solid(PALE);
-                cell.border = {bottom:thin};
-            }
-        }
-        ds.getCell(totR,1).value = 'Total';
-        for (let c=2; c<=totC; c++) {
-            const cl = L(c);
-            ds.getCell(totR,c).value = {formula:`SUM(${cl}2:${cl}${lastR})`, result:(c===totC ? grand : supTot[c-2])};
-            ds.getCell(totR,c).numFmt = '#,##0.00';
-        }
-        for (let c=1; c<=totC; c++) {
-            const cell = ds.getCell(totR,c);
-            cell.font = {bold:true, color:{argb:GREEN}};
-            cell.fill = solid(SOFT);
-            cell.border = {top:med};
-        }
-        ds.getCell(totR,1).alignment = {horizontal:'center'};
-        ds.getColumn(1).width = 14;
-        for (let c=2; c<=1+nS; c++) ds.getColumn(c).width = 15;
-        ds.getColumn(totC).width = 14;
-        ds.addConditionalFormatting({
-            ref:`B2:${lastSup}${lastR}`,
-            rules:[{type:'colorScale', priority:1, cfvo:[{type:'min'},{type:'max'}], color:[{argb:'FFFFFFFF'},{argb:'FF63BE7B'}]}]
-        });
-        ds.addConditionalFormatting({
-            ref:`${totCol}2:${totCol}${lastR}`,
-            rules:[{type:'colorScale', priority:2, cfvo:[{type:'min'},{type:'max'}], color:[{argb:'FFFFFFFF'},{argb:'FFF4B183'}]}]
-        });
-        ds.addConditionalFormatting({
-            ref:`A2:A${lastR}`,
-            rules:[{
-                type:'expression', priority:3,
-                formulae:[`WEEKDAY($A2)=1`],
-                style:{font:{bold:true, color:{argb:'FFC0392B'}}}
-            }]
-        });
-        ds.pageSetup = {orientation:'landscape', fitToPage:true, fitToWidth:1, fitToHeight:0};
-
-        /* ============ DASHBOARD SHEET ============ */
-        const SELC = '$B$4';
-        const IDX = `IF(${SELC}="${cfg.allLabel}",${nS+1},IFERROR(MATCH(${SELC},Data!$B$1:$${lastSup}$1,0),${nS+1}))`;
-        const SEL = `INDEX(Data!$B$2:$${totCol}$${lastR},0,${IDX})`;
-        db.getColumn(1).width = 30;
-        db.getColumn(2).width = 16;
-        db.getColumn(3).width = 16;
-        db.getColumn(4).width = 32;
-        db.getColumn(5).width = 3;
-
-        /* hidden dropdown list (J) + optional amount/wage table (K) */
-        [cfg.allLabel, ...names].forEach((s,i)=>{ db.getCell(2+i, 10).value = s; });
-        if (cfg.extraMode === 'amount') {
-            db.getCell(2, 11).value = grandAmt;
-            names.forEach((s,i)=>{ db.getCell(3+i, 11).value = nameAmt[i]; });
-        }
-        for (let c = 6; c <= 11; c++) db.getColumn(c).hidden = true;
-
-        const banner = (r, text, argb, size) => {
-            db.mergeCells(r, 1, r, 4);
-            paint(db, r, 1, r, 4, argb);
-            const c = db.getCell(r, 1);
-            c.value = text;
-            c.font = {bold:true, size:size||11, color:{argb:WHITE}};
-            c.alignment = {vertical:'middle', indent:1};
-        };
-        banner(1, cfg.title, GREEN, 14);
-        banner(2, `${isMonth ? monthName : 'Week ' + period.from + ' → ' + period.to} · ${days} day${days===1?'':'s'} · ${nS} ${cfg.nameWord}${nS===1?'':'s'}`, MID, 10);
-        db.getRow(1).height = 26;
-
-        /* supplier dropdown */
-        db.getCell(4,1).value = 'SELECT ' + (cfg.nameWord === 'worker' ? 'WORKER' : 'SUPPLIER') + ' ▼';
-        db.getCell(4,1).font = {bold:true, color:{argb:GREEN}};
-        db.getCell(4,1).alignment = {vertical:'middle', indent:1};
-        db.mergeCells(4, 2, 4, 3);
-        paint(db, 4, 2, 4, 3, GOLD);
-        const sel = db.getCell(4, 2);
-        sel.value = cfg.allLabel;
-        sel.font = {bold:true, size:12, color:{argb:GREEN}};
-        sel.alignment = {horizontal:'center', vertical:'middle'};
-        db.getCell(4,2).border = {top:med, bottom:med, left:med};
-        db.getCell(4,3).border = {top:med, bottom:med, right:med};
-        sel.dataValidation = {
-            type:'list', allowBlank:false, showErrorMessage:true,
-            errorTitle:'Pick from the list', error:'Choose a name from the dropdown.',
-            formulae:[`$J$2:$J$${2+nS}`]
-        };
-        db.getCell(4,4).value = '← click the yellow cell and choose';
-        db.getCell(4,4).font = {italic:true, size:9, color:{argb:GREY}};
-        db.getCell(4,4).alignment = {vertical:'middle', indent:1};
-        db.getRow(4).height = 22;
-
-        /* key numbers */
-        banner(6, 'KEY NUMBERS', MID, 10);
-        let extraFm, extraRes;
-        if (cfg.extraMode === 'madeTea') {
-            extraFm = `SUM(${SEL})/4`;
-            extraRes = grand/4;
-        } else {
-            extraFm = `IFERROR(INDEX($K$2:$K$${2+nS},MATCH(${SELC},$J$2:$J$${2+nS},0)),0)`;
-            extraRes = grandAmt;
-        }
-        const kp = [
-            [cfg.totalKeyLabel, `SUM(${SEL})`, grand, '#,##0.00'],
-            ['Share of ' + (isMonth ? 'the month' : 'the week'), `IF(Data!$${totCol}$${totR}=0,0,SUM(${SEL})/Data!$${totCol}$${totR})`, grand ? 1 : 0, '0.0%'],
-            [cfg.activeLabel, `COUNTIF(${SEL},">0")`, activeAll, '0'],
-            [`Average per active day (${cfg.unitLabel})`, `IFERROR(AVERAGEIF(${SEL},">0"),0)`, activeAll ? grand/activeAll : 0, '#,##0.00'],
-            [`Best day (${cfg.unitLabel})`, `MAX(${SEL})`, bestKg, '#,##0.00'],
-            ['Best day date', `IF(MAX(${SEL})=0,"—",INDEX(Data!$A$2:$A$${lastR},MATCH(MAX(${SEL}),${SEL},0)))`, bestIdx>=0 ? serial(bestIdx+1) : '—', 'dd-mm-yyyy'],
-            [cfg.extraLabel, extraFm, extraRes, '#,##0.00']
-        ];
-        kp.forEach(([label, fm, res, fmt], i)=>{
-            const r = 7+i;
-            db.mergeCells(r, 2, r, 3);
-            const a = db.getCell(r, 1), b = db.getCell(r, 2);
-            a.value = label;
-            a.font = {color:{argb:GREY}};
-            a.alignment = {vertical:'middle', indent:1};
-            b.value = {formula:fm, result:res};
-            b.numFmt = fmt;
-            b.font = {bold:true, size:12, color:{argb:GREEN}};
-            b.alignment = {horizontal:'center', vertical:'middle'};
-            for (let c=1; c<=4; c++) {
-                db.getCell(r,c).fill = solid(i%2 ? PALE : SOFT);
-                db.getCell(r,c).border = {bottom:thin};
-            }
-        });
-
-        /* name summary */
-        const sr0 = 17, sr1 = 16+nS, sTot = 17+nS;
-        banner(15, (cfg.nameWord === 'worker' ? 'WORKER SUMMARY' : 'SUPPLIER SUMMARY') + (isMonth ? ' (whole month)' : ' (whole week)'), MID, 10);
-        [cfg.nameLabel, cfg.totalLabel, 'Share', 'Volume'].forEach((h,i)=>{
-            const c = db.getCell(16, 1+i);
-            c.value = h;
-            c.font = {bold:true, color:{argb:GREEN}};
-            c.fill = solid(SOFT);
-            c.alignment = {horizontal:i===0?'left':'center', indent:i===0?1:0};
-            c.border = {bottom:med};
-        });
-        names.forEach((s,i)=>{
-            const r = sr0+i, cl = L(2+i);
-            const kg = supTot[i];
-            db.getCell(r, 1).value = {formula:`Data!${cl}$1`, result:s};
-            db.getCell(r, 2).value = {formula:`SUM(Data!${cl}$2:${cl}$${lastR})`, result:kg};
-            db.getCell(r, 3).value = {formula:`IF($B$${sTot}=0,0,B${r}/$B$${sTot})`, result:grand ? kg/grand : 0};
-            db.getCell(r, 4).value = {
-                formula:`IF(MAX($B$${sr0}:$B$${sr1})=0,"",REPT("█",ROUND(B${r}/MAX($B$${sr0}:$B$${sr1})*22,0)))`,
-                result: maxSup ? '█'.repeat(Math.round(kg/maxSup*22)) : ''
-            };
-            db.getCell(r, 2).numFmt = '#,##0.00';
-            db.getCell(r, 3).numFmt = '0.0%';
-            db.getCell(r, 1).font = {bold:true};
-            db.getCell(r, 1).alignment = {indent:1};
-            db.getCell(r, 4).font = {color:{argb:MID}};
-            for (let c=1; c<=4; c++) {
-                const cell = db.getCell(r,c);
-                if (i%2===1) cell.fill = solid(PALE);
-                cell.border = {bottom:thin};
-                if (c===2 || c===3) cell.alignment = {horizontal:'center'};
-            }
-        });
-        db.getCell(sTot, 1).value = 'Total';
-        db.getCell(sTot, 2).value = {formula:`SUM(B${sr0}:B${sr1})`, result:grand};
-        db.getCell(sTot, 3).value = {formula:`SUM(C${sr0}:C${sr1})`, result:grand ? 1 : 0};
-        db.getCell(sTot, 2).numFmt = '#,##0.00';
-        db.getCell(sTot, 3).numFmt = '0.0%';
-        for (let c=1; c<=4; c++) {
-            const cell = db.getCell(sTot,c);
-            cell.font = {bold:true, color:{argb:GREEN}};
-            cell.fill = solid(SOFT);
-            cell.border = {top:med};
-            cell.alignment = c===1 ? {indent:1} : {horizontal:'center'};
-        }
-
-        /* daily view */
-        const dr0 = sTot+2, dh = dr0+1, d1 = dr0+2, dL = d1+days-1, dT = dL+1;
-        banner(dr0, 'DAILY VIEW (selected ' + cfg.nameWord + ')', MID, 10);
-        ['Date', cfg.selHead, cfg.allHead, 'Volume'].forEach((h,i)=>{
-            const c = db.getCell(dh, 1+i);
-            c.value = h;
-            c.font = {bold:true, color:{argb:GREEN}};
-            c.fill = solid(SOFT);
-            c.alignment = {horizontal:i===0?'left':'center', indent:i===0?1:0};
-            c.border = {bottom:med};
-        });
-        const maxDay = Math.max(0, ...dayTot);
-        for (let d=1; d<=days; d++) {
-            const r = d1+d-1, dr = d+1;
-            const a = db.getCell(r,1), b = db.getCell(r,2), c3 = db.getCell(r,3), v = db.getCell(r,4);
-            a.value = {formula:`Data!A${dr}`, result:dayDate(d)};
-            a.numFmt = 'dd-mm-yyyy';
-            a.alignment = {horizontal:'left', indent:1};
-            a.font = {bold:true, color:{argb:GREEN}};
-            b.value = {formula:`INDEX(Data!$B${dr}:$${totCol}${dr},${IDX})`, result:dayTot[d-1]};
-            b.numFmt = '#,##0.00';
-            b.alignment = {horizontal:'center'};
-            c3.value = {formula:`Data!${totCol}${dr}`, result:dayTot[d-1]};
-            c3.numFmt = '#,##0.00';
-            c3.alignment = {horizontal:'center'};
-            c3.font = {color:{argb:GREY}};
-            v.value = {
-                formula:`IF(MAX($B$${d1}:$B$${dL})=0,"",REPT("█",ROUND(B${r}/MAX($B$${d1}:$B$${dL})*22,0)))`,
-                result: maxDay ? '█'.repeat(Math.round(dayTot[d-1]/maxDay*22)) : ''
-            };
-            v.font = {color:{argb:MID}};
-            for (let k=1; k<=4; k++) {
-                const cell = db.getCell(r,k);
-                if (d%2===0) cell.fill = solid(PALE);
-                cell.border = {bottom:thin};
-            }
-        }
-        db.getCell(dT,1).value = 'Total';
-        db.getCell(dT,2).value = {formula:`SUM(B${d1}:B${dL})`, result:grand};
-        db.getCell(dT,3).value = {formula:`SUM(C${d1}:C${dL})`, result:grand};
-        db.getCell(dT,2).numFmt = '#,##0.00';
-        db.getCell(dT,3).numFmt = '#,##0.00';
-        for (let c=1; c<=4; c++) {
-            const cell = db.getCell(dT,c);
-            cell.font = {bold:true, color:{argb:GREEN}};
-            cell.fill = solid(SOFT);
-            cell.border = {top:med};
-            cell.alignment = c===1 ? {indent:1} : {horizontal:'center'};
-        }
-
-        /* conditional formatting (Dashboard) */
-        db.addConditionalFormatting({
-            ref:`A${sr0}:D${sr1}`,
-            rules:[{
-                type:'expression', priority:1,
-                formulae:[`$A${sr0}=${SELC}`],
-                style:{fill:cfFill('FFFFE699')}
-            }]
-        });
-        db.addConditionalFormatting({
-            ref:`B${d1}:B${dL}`,
-            rules:[{type:'colorScale', priority:2, cfvo:[{type:'min'},{type:'max'}], color:[{argb:'FFFFFFFF'},{argb:'FF63BE7B'}]}]
-        });
-        db.addConditionalFormatting({
-            ref:`A${d1}:A${dL}`,
-            rules:[{
-                type:'expression', priority:3,
-                formulae:[`WEEKDAY($A${d1})=1`],
-                style:{font:{bold:true, color:{argb:'FFC0392B'}}}
-            }]
-        });
-        db.pageSetup = {orientation:'portrait', fitToPage:true, fitToWidth:1, fitToHeight:0};
-
-        /* ---------- download ---------- */
-        const buf = await wb.xlsx.writeBuffer();
-        const blob = new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = cfg.file + '-' + (isMonth ? m : period.from + '_to_' + period.to) + '.xlsx';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(()=>URL.revokeObjectURL(url), 1500);
-        notify(cfg.doneMsg(nS, monthName));
-    } catch(e) {
-        console.error(e);
-        notify('Could not build the dashboard file.');
-    }
-}
-async function downloadMonthDash(kind) {
-    const p = await askPeriodFor({
-        title: 'Download ' + (kind === 'leaf' ? 'green leaf' : kind === 'fire' ? 'firewood' : 'workers') + ' dashboard (Excel)',
-        msg: kind === 'work'
-            ? 'Choose Monthly, or Weekly (Saturday → Friday) with any date in that week.'
-            : 'Choose the month to download.'
-    });
-    if (!p) return;
-    try { await loadLib('ExcelJS'); }
-    catch (e) { return notify('ExcelJS did not load. Check your internet connection.'); }
-    await buildMonthWorkbook(kind, p);
-}
-async function downloadLeafMonth() { return downloadMonthDash('leaf'); }
-async function downloadFireMonth() { return downloadMonthDash('fire'); }
-async function downloadWorkMonth() { return downloadMonthDash('work'); }
-/* Weekly (Sat→Fri) workers export — offered from the Workers tab */
-async function downloadWorkWeek() {
-    const p = await askPeriodFor({
-        weeklyOnly: true,
-        title: 'Download weekly workers dashboard (Excel)',
-        msg: 'Saturday → Friday. Workers with 0 hours that week are left out.'
-    });
-    if (!p) return;
-    try { await loadLib('ExcelJS'); }
-    catch (e) { return notify('ExcelJS did not load. Check your internet connection.'); }
-    await buildMonthWorkbook('work', p);
-}
-async function importXls(file, q) {
-    if (!file) return;
-    try { await loadLib('XLSX'); }
-    catch (e) { return notify('Excel library did not load. Check your internet connection.'); }
-    try {
-        const buf = await file.arrayBuffer();
-        const wb = XLSX.read(buf, {type:'array'});
-        const next = JSON.parse(JSON.stringify(D));
-        const counts = [];
-        let badSheet = null;
-        for (const k in SH) {
-            const ws = wb.Sheets[SH[k]] || (k === 'notes' ? wb.Sheets['Note'] : null);
-            if (!ws) continue;
-            const rows = XLSX.utils.sheet_to_json(ws, {defval:''});
-            if (!rows.length) { next[k] = []; counts.push([SH[k], 0]); continue; }
-            const headers = Object.keys(rows[0] || {});
-            const labels = sec[k].F.map(x => x[1]);
-            const matched = labels.filter(l => headers.includes(l)).length;
-            if (!matched) { badSheet = SH[k]; break; }
-            next[k] = rows
-                .filter(o => Object.keys(o).some(h => String(o[h] ?? '').trim() !== ''))
-                .map(o => {
-                    const x = {};
-                    sec[k].F.forEach(([fl, lb]) => {
-                        let val = o[lb];
-                        if (k === 'notes' && fl === 'bd' && (val === undefined || val === '')) {
-                            val = o['Breakdown'];
-                        }
-                        x[fl] = String(val ?? '');
-                    });
-                    return x;
-                });
-            counts.push([SH[k], next[k].length]);
-        }
-        if (badSheet) {
-            return notify('Import cancelled — the sheet "' + badSheet + '" does not match the expected columns.');
-        }
-        const totalRows = sum(counts, x => x[1]);
-        if (!totalRows) return notify('No data rows found in this workbook.');
-        const summary = counts.filter(x => x[1] > 0).map(([s, c]) => s + ': ' + c).join(' · ');
-        const ok = await askConfirm(
-            'Import ' + totalRows + ' row' + (totalRows === 1 ? '' : 's') + ' from this workbook?\n' +
-            summary + '\n\nThis replaces the current records on the server.',
-            'Import', false
-        );
-        if (!ok) return;
-        const prev = JSON.parse(JSON.stringify(D));
-        stashLocalBackup(prev, 'Data before Excel import');
-        const st = wb.Sheets.Settings;
-        if (st) {
-            XLSX.utils.sheet_to_json(st).forEach(o => {
-                try {
-                    if (o.key === 'suppliers') next.suppliers = JSON.parse(o.value);
-                    if (o.key === 'oldStock') next.oldStock = o.value;
-                    if (o.key === 'wasteBase') next.wasteBase = o.value;
-                    if (o.key === 'ebBase') next.ebBase = o.value;
-                    if (o.key === 'rem') next.rem = JSON.parse(o.value);
-                    if (o.key === 'price') next.price = JSON.parse(o.value);
-                    if (o.key === 'fsup') next.fsup = JSON.parse(o.value);
-                    if (o.key === 'fprice') next.fprice = JSON.parse(o.value);
-                    if (o.key === 'ftypes') next.ftypes = JSON.parse(o.value);
-                    if (o.key === 'workers') next.workers = JSON.parse(o.value);
-                    if (o.key === 'staffNames') next.staffNames = JSON.parse(o.value);
-                    if (o.key === 'selDate' && o.value) next.selDate = o.value;
-                } catch (e) {}
-            });
-        }
-        if (!Array.isArray(next.staffNames)) next.staffNames = [];
-        (next.staff || []).forEach(s => {
-            if (s.name && !next.staffNames.includes(s.name)) next.staffNames.push(s.name);
-        });
-        D = normaliseData(next);
-        dbDirty = true;
-        const success = await saveToServer();
-        go(cur);
-        if (success && !q) {
-            notify('Excel imported — ' + totalRows + ' rows saved to the server. A pre-import backup was kept on Home.');
-        }
-    } catch (e) {
-        console.error(e);
-        notify('Could not read this Excel file.');
-    }
 }
 /* =========================================================
-   JSON BACKUP AND RESTORE
+   SUPPLIER / FIREWOOD / WORKER MANAGEMENT
    ========================================================= */
-function downloadJSON(obj, name) {
-    const blob = new Blob([JSON.stringify(obj, null, 2)], {type:'application/json'});
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
+async function newSup() {
+    const name = await askText('New green leaf supplier name', 'Supplier ' + (D.suppliers.length+1));
+    if (!name || !name.trim()) return;
+    const n2 = name.trim();
+    if (D.suppliers.includes(n2)) return notify('Supplier already exists.');
+    D.suppliers.push(n2);
+    D.price[n2] = 0;
+    save(); go(cur);
+    notify('Supplier "' + n2 + '" added.');
 }
-function downloadBackup() {
-    downloadJSON(D, 'TeaFactory-Backup.json');
+async function lAdd(listKey, prompt) {
+    const name = await askText(prompt, '');
+    if (!name || !name.trim()) return;
+    const n2 = name.trim();
+    if (D[listKey].includes(n2)) return notify('Already exists.');
+    D[listKey].push(n2);
+    if (listKey === 'fsup') D.fprice[n2] = 0;
+    save(); go(cur);
+    notify('Added "' + n2 + '".');
 }
-function restoreBackup(file) {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async () => {
-        try {
-            const restored = JSON.parse(reader.result);
-            if (!restored || typeof restored !== 'object') {
-                throw new Error('Invalid backup');
-            }
-            if (!(await askConfirm('Restore this backup? It will replace the current server data.','Restore',false))) {
-                return;
-            }
-            stashLocalBackup(D, 'Data before backup restore');
-            D = normaliseData(restored);
-            dbDirty = true;
-            const success = await saveToServer();
-            if (success) {
-                go(cur);
-                notify('Backup restored and saved to the server.');
-            }
-        } catch(e) {
-            notify('Invalid backup file.');
-        }
-    };
-    reader.readAsText(file);
+function setPrice(s, v) {
+    D.price = D.price || {};
+    D.price[s] = n(v);
+    save(); go(cur);
+}
+function setFPrice(s, v) {
+    D.fprice = D.fprice || {};
+    D.fprice[s] = n(v);
+    save(); go(cur);
+}
+async function delSupplier(s) {
+    if (!await askConfirm('Delete supplier "' + s + '"? Existing records stay.', 'Delete', true)) return;
+    D.suppliers = D.suppliers.filter(x => x !== s);
+    delete D.price[s];
+    save(); go(cur);
+}
+async function delFsup(s) {
+    if (!await askConfirm('Delete firewood supplier "' + s + '"? Existing records stay.', 'Delete', true)) return;
+    D.fsup = D.fsup.filter(x => x !== s);
+    delete D.fprice[s];
+    save(); go(cur);
+}
+async function delFtype(t) {
+    if (!await askConfirm('Delete firewood type "' + t + '"? Existing records stay.', 'Delete', true)) return;
+    D.ftypes = D.ftypes.filter(x => x !== t);
+    save(); go(cur);
+}
+async function addWorker() {
+    const name = await askText('New worker name', 'Worker ' + (D.workers.length+1));
+    if (!name || !name.trim()) return;
+    const n2 = name.trim();
+    if (D.workers.some(w => normName(w.name) === normName(n2))) return notify('Worker already exists.');
+    D.workers.push({ name:n2, sex:'M' });
+    save(); go(cur);
+    notify('Worker "' + n2 + '" added. Use the blue/pink toggle to change sex.');
+}
+async function renameWorker(name) {
+    const nn = await askText('Rename worker', name);
+    if (!nn || !nn.trim() || nn.trim() === name) return;
+    const n2 = nn.trim();
+    if (D.workers.some(w => normName(w.name) === normName(n2))) return notify('A worker with that name already exists.');
+    D.workers.forEach(w => { if (normName(w.name) === normName(name)) w.name = n2; });
+    ['work','pay','sp','staff'].forEach(k => {
+      (D[k]||[]).forEach(r => {
+        if (r.name && normName(r.name) === normName(name)) r.name = n2;
+        if (r.sup && normName(r.sup) === normName(name)) r.sup = n2;
+      });
+    });
+    save(); go(cur);
+    notify('Renamed to "' + n2 + '".');
+}
+async function delWorker(name) {
+    if (!await askConfirm('Delete worker "' + name + '"? Their hours and payments will remain in the records.', 'Delete', true)) return;
+    D.workers = D.workers.filter(w => normName(w.name) !== normName(name));
+    save(); go(cur);
+}
+function setWorkerSex(name, sex) {
+    const w = D.workers.find(x => normName(x.name) === normName(name));
+    if (!w) return;
+    w.sex = sex === 'F' ? 'F' : 'M';
+    save(); go(cur);
+    notify(w.name + ' set to ' + (w.sex==='F' ? 'female · ₹50/hr' : 'male · ₹55/hr'));
+}
+function sexPill(name, sex) {
+    return `<span class="sexsw" role="group" aria-label="Sex for ${esc(name)}">
+      <button type="button" class="sex-btn m ${sex!=='F'?'on':''}" data-sex="M"
+              onclick="setWorkerSex('${esc(name)}','M')" aria-pressed="${sex!=='F'}">♂ Male</button>
+      <button type="button" class="sex-btn f ${sex==='F'?'on':''}" data-sex="F"
+              onclick="setWorkerSex('${esc(name)}','F')" aria-pressed="${sex==='F'}">♀ Female</button>
+    </span>`;
+}
+function workerListCard() {
+    if (!D.workers.length) return `<div class="card"><h3>Workers</h3><p class="mu">No workers yet. Use + Worker on the hours entry form to add one.</p></div>`;
+    return `<div class="card">
+      <h3>Workers and rates</h3>
+      <p class="mu">Tap the blue/pink switch to change a worker's sex. Males earn ₹55/hr, females ₹50/hr.</p>
+      ${D.workers.map(w => {
+        const sex = w.sex === 'F' ? 'F' : 'M';
+        return `<div class="worker-row">
+          <span class="wname ${sex==='F'?'f':'m'}">${sex==='F'?'♀':'♂'} ${esc(w.name)}</span>
+          ${sexPill(w.name, sex)}
+          <span class="mu">₹${rateFor(sex)}/hr</span>
+          <span style="margin-left:auto"></span>
+          <button type="button" class="gh sm" onclick="renameWorker('${esc(w.name)}')">Rename</button>
+          <button type="button" class="del" onclick="delWorker('${esc(w.name)}')">Delete</button>
+        </div>`;
+      }).join('')}
+    </div>`;
+}
+async function addStaffEntry(e) {
+    e.preventDefault();
+    const name = document.getElementById('stf_name').value.trim();
+    const sal = n(document.getElementById('stf_sal').value);
+    if (!name) return notify('Enter the staff name.');
+    if (!(sal > 0)) return notify('Enter the monthly salary.');
+    const ex = D.staff.find(s => s.name === name);
+    if (ex) {
+      ex.salary = sal;
+    } else {
+      D.staff.push({ name, salary: sal });
+      if (!D.staffNames.includes(name)) D.staffNames.push(name);
+    }
+    save(); go(cur);
+    notify('Staff "' + name + '" saved.');
+}
+async function delStaff(name) {
+    if (!await askConfirm('Delete staff "' + name + '"?', 'Delete', true)) return;
+    D.staff = D.staff.filter(s => s.name !== name);
+    D.staffNames = D.staffNames.filter(x => x !== name);
+    save(); go(cur);
 }
 /* =========================================================
-   REPORTS AND SUPPLIER FUNCTIONS
+   CARDS & TABLES FOR GREEN LEAF / FIREWOOD / WORKERS
    ========================================================= */
-const ebAmt = r =>
-    r.amt!==undefined&&r.amt!==''
-        ? n(r.amt)
-        : (n(r.close)-n(r.open))*n(r.rate);
-const fAmt = r =>
-    (n(r.loaded)-n(r.empty))*n(D.fprice[r.sup]||r.price);
-const fNet = r => n(r.loaded)-n(r.empty);
-let RR = {};
-const rg = k => RR[k] || [SD().slice(0,8)+'01',SD()];
-function rdate(k,i,v) {
-    RR[k]=rg(k).slice();
-    RR[k][i]=v;
-    go('Report');
+function supCard() {
+    const rows = D.suppliers.map(s => {
+      const kg = sum(D.leaf.filter(r => r.sup === s), r => n(r.kg));
+      const amt = kg * n((D.price || {})[s]);
+      const paid = sum(D.sp.filter(r => r.sup === s), r => n(r.amt));
+      return { s, kg, amt, paid, bal: amt - paid };
+    }).filter(r => r.kg > 0 || r.paid > 0);
+    const totalBal = sum(rows, r => r.bal);
+    return `<div class="card">
+      <div class="chead"><h3>Supplier balances</h3>
+        <span class="mu">Total due <b class="money ${totalBal>0?'dr':'cr'}">₹${f(totalBal)}</b></span></div>
+      ${rows.length ? `<div class="tw"><table>
+        <tr><th>Supplier</th><th>Total kg</th><th>Amount ₹</th><th>Paid ₹</th><th>Balance ₹</th></tr>
+        ${rows.map(r => `<tr>
+          <td>${esc(r.s)}</td>
+          <td>${f(r.kg)}</td>
+          <td>${f(r.amt)}</td>
+          <td>${f(r.paid)}</td>
+          <td class="money ${r.bal>0?'dr':'cr'}">₹${f(r.bal)}</td>
+        </tr>`).join('')}
+      </table></div>` : '<p class="mu">No supplier activity yet.</p>'}
+    </div>`;
 }
-function rbox(k,t,body) {
-    const [a,b]=rg(k);
-    return `<div class="card"><h3>${t}</h3>
-    <div style="display:flex;flex-wrap:nowrap;gap:8px">
-    <label style="flex:1;min-width:0">Start date<input type="date" style="min-width:0;width:100%" value="${esc(a)}" onchange="rdate('${k}',0,this.value)"></label>
-    <label style="flex:1;min-width:0">End date<input type="date" style="min-width:0;width:100%" value="${esc(b)}" onchange="rdate('${k}',1,this.value)"></label>
-    </div>
-    <div class="grid" style="margin-top:10px">${body(a,b)}</div></div>`;
+function supTable() {
+    return `<div class="card">
+      <h3>Suppliers and prices</h3>
+      <div class="tw"><table>
+        <tr><th>Supplier</th><th>Price ₹/kg</th><th>Total kg</th><th>Amount ₹</th><th></th></tr>
+        ${D.suppliers.map(s => {
+          const kg = sum(D.leaf.filter(r => r.sup === s), r => n(r.kg));
+          const price = n((D.price || {})[s]);
+          return `<tr>
+            <td>${esc(s)}</td>
+            <td><input type="number" step="any" value="${esc(price)}"
+                onchange="setPrice('${esc(s)}',this.value)" style="width:110px;min-width:0"></td>
+            <td>${f(kg)}</td>
+            <td>${f(kg * price)}</td>
+            <td><button type="button" class="del" onclick="delSupplier('${esc(s)}')">Delete</button></td>
+          </tr>`;
+        }).join('')}
+      </table></div>
+    </div>`;
 }
-async function lAdd(L,m) {
-    const x=await askText(m);
-    if (!x || !x.trim()) return;
-    const nn = x.trim();
-    if (D[L].some(y => normName(y) === normName(nn))) return notify('That name already exists.');
-    D[L].push(nn);
-    save();
-    go(cur);
-}
-async function lRen(L,i,recs,fld,pr) {
-    const o=D[L][i];
-    const x=await askText('Rename',o);
-    if(!x||!x.trim()||x.trim()===o)return;
-    const nn=x.trim();
-    if (D[L].some((y,idx) => idx !== i && normName(y) === normName(nn))) return notify('That name already exists.');
-    D[L][i]=nn;
-    recs.forEach(k=>D[k].forEach(r=>{
-        if(r[fld]===o)r[fld]=nn;
-    }));
-    if(pr&&D[pr][o]!==undefined) {
-        D[pr][nn]=D[pr][o];
-        delete D[pr][o];
-    }
-    save();
-    go(cur);
-}
-async function lDel(L,i,recs,fld,pr) {
-    const o=D[L][i];
-    const c=sum(recs,k=>D[k].filter(r=>r[fld]===o).length);
-    if(!await askConfirm('Delete "'+o+'"?'+(c?' '+c+' existing entries keep this name.':'')))return;
-    D[L].splice(i,1);
-    if(pr)delete D[pr][o];
-    save();
-    go(cur);
-}
-function setFp(i,v) {
-    if (n(v) > MAXAMT) { notify('Maximum allowed per entry is ₹10,00,000'); v = MAXAMT; }
-    if (n(v) < 0) { notify('Values cannot be negative.'); v = 0; }
-    D.fprice[D.fsup[i]] = v;
-    save();
-    go(cur);
-}
-function setStaffSalary(i,v) {
-    if (!D.staff[i]) return;
-    if (n(v) > MAXAMT) { notify('Maximum allowed per entry is ₹10,00,000'); v = MAXAMT; }
-    if (n(v) < 0) { notify('Values cannot be negative.'); v = 0; }
-    D.staff[i].salary = v;
-    save();
-    go(cur);
-}
-function setSetting(key, v, page) {
-    let x = n(v);
-    if (x < 0) { x = 0; notify('Values cannot be negative.'); }
-    D[key] = x;
-    save();
-    go(page);
-}
-function setPrice(i,v) {
-    if (n(v) > MAXAMT) { notify('Maximum allowed per entry is ₹10,00,000'); v = MAXAMT; }
-    if (n(v) < 0) { notify('Values cannot be negative.'); v = 0; }
-    D.price[D.suppliers[i]] = v;
-    save();
-    go(cur);
+function dailyTable() {
+    const dates = [...new Set(D.leaf.map(r => r.d))].filter(Boolean).sort().reverse();
+    return `<div class="card">
+      <h3>Daily leaf summary</h3>
+      <div class="tw"><table>
+        <tr><th>Date</th><th>Leaf (kg)</th><th>Amount ₹</th></tr>
+        ${dates.map(d => {
+          const rows = D.leaf.filter(r => r.d === d);
+          const kg = sum(rows, r => n(r.kg));
+          const amt = sum(rows, r => n(r.kg) * n((D.price || {})[r.sup]));
+          return `<tr><td>${esc(dm(d))}</td><td>${f(kg)}</td><td>${f(amt)}</td></tr>`;
+        }).join('') || '<tr><td colspan="3" class="mu">No entries yet.</td></tr>'}
+      </table></div>
+    </div>`;
 }
 function fsupTable() {
     return `<div class="card">
-    <button type="button" class="p" style="margin-bottom:10px" onclick="downloadFireMonth()">Download month dashboard (Excel)</button>
-    <h3>Firewood suppliers</h3><div class="tw"><table>
-    <tr><th>Supplier</th><th>Price/kg ₹</th><th>Net (kg)</th><th>Amount ₹</th><th>Actions</th></tr>
-    ${D.fsup.map((s,i)=>{
-        const F=D.fire.filter(r=>r.sup===s);
-        return `<tr><td>${esc(s)}</td>
-        <td><input type="number" step="any" style="min-width:80px;width:90px" value="${esc(D.fprice[s]??'')}" onchange="setFp(${i},this.value)"></td>
-        <td>${f(sum(F,fNet))}</td>
-        <td>${f(sum(F,fAmt))}</td>
-        <td><button class="p sm" onclick="lRen('fsup',${i},['fire'],'sup','fprice')">Rename</button>
-        <button class="del" onclick="lDel('fsup',${i},['fire'],'sup','fprice')">Delete</button></td></tr>`;
-    }).join('')}
-    </table></div></div>`;
+      <h3>Firewood suppliers and prices</h3>
+      <div class="tw"><table>
+        <tr><th>Supplier</th><th>Price ₹/kg</th><th>Total net kg</th><th>Amount ₹</th><th></th></tr>
+        ${D.fsup.map(s => {
+          const kg = sum(D.fire.filter(r => r.sup === s), fNet);
+          const price = n((D.fprice || {})[s]);
+          return `<tr>
+            <td>${esc(s)}</td>
+            <td><input type="number" step="any" value="${esc(price)}"
+                onchange="setFPrice('${esc(s)}',this.value)" style="width:110px;min-width:0"></td>
+            <td>${f(kg)}</td>
+            <td>${f(kg * price)}</td>
+            <td><button type="button" class="del" onclick="delFsup('${esc(s)}')">Delete</button></td>
+          </tr>`;
+        }).join('')}
+      </table></div>
+    </div>`;
 }
 function ftypeTable() {
-    return `<div class="card"><h3>Firewood types</h3><div class="tw"><table>
-    <tr><th>Type</th><th>Net (kg)</th><th>Amount ₹</th><th>Actions</th></tr>
-    ${D.ftypes.map((t,i)=>{
-        const F=D.fire.filter(r=>r.type===t);
-        return `<tr><td>${esc(t)}</td>
-        <td>${f(sum(F,fNet))}</td>
-        <td>${f(sum(F,fAmt))}</td>
-        <td><button class="p sm" onclick="lRen('ftypes',${i},['fire'],'type')">Rename</button>
-        <button class="del" onclick="lDel('ftypes',${i},['fire'],'type')">Delete</button></td></tr>`;
-    }).join('')}
-    </table></div></div>`;
+    return `<div class="card">
+      <h3>Firewood types</h3>
+      <div class="tw"><table>
+        <tr><th>Type</th><th>Total net kg</th><th>Amount ₹</th><th></th></tr>
+        ${D.ftypes.map(t => {
+          const kg = sum(D.fire.filter(r => r.type === t), fNet);
+          const amt = sum(D.fire.filter(r => r.type === t), fAmt);
+          return `<tr>
+            <td>${esc(t)}</td>
+            <td>${f(kg)}</td>
+            <td>${f(amt)}</td>
+            <td><button type="button" class="del" onclick="delFtype('${esc(t)}')">Delete</button></td>
+          </tr>`;
+        }).join('')}
+      </table></div>
+    </div>`;
 }
 function fdaily() {
-    const m={};
-    D.fire.forEach(r=>{m[r.d]=(m[r.d]||0)+fNet(r)});
-    const ds=Object.keys(m).sort().reverse();
-    return `<div class="card"><h3>Daily firewood net total (kg)</h3><div class="tw"><table>
-    <tr><th>Date</th><th>Net (kg)</th></tr>
-    ${ds.map(d=>`<tr><td>${esc(dm(d))}</td><td><b>${f(m[d])}</b></td></tr>`).join('')}
-    </table></div></div>`;
+    const dates = [...new Set(D.fire.map(r => r.d))].filter(Boolean).sort().reverse();
+    return `<div class="card">
+      <h3>Daily firewood summary</h3>
+      <div class="tw"><table>
+        <tr><th>Date</th><th>Net kg</th><th>Amount ₹</th></tr>
+        ${dates.map(d => {
+          const rows = D.fire.filter(r => r.d === d);
+          return `<tr><td>${esc(dm(d))}</td><td>${f(sum(rows, fNet))}</td><td>${f(sum(rows, fAmt))}</td></tr>`;
+        }).join('') || '<tr><td colspan="3" class="mu">No entries yet.</td></tr>'}
+      </table></div>
+    </div>`;
 }
 function workBlock() {
-    const sd = SD();
-    const rows = D.work.filter(r => r.d === sd);
-    const th = sum(rows, hrs);
-    const ta = sum(rows, r => hrs(r) * wRate(r));
-    return `<div class="card"><h3>${sec.work.t} — ${esc(dm(sd))}</h3>
-    ${form(sec.work,`<button type="button" class="p" onclick="lAdd('workers','New worker name')">+ Worker</button>`)}
-    ${table(sec.work, rows)}
-    <p class="mu">Total for ${esc(dm(sd))}: <b>${f(th)} hrs</b> · <b>₹${f(ta)}</b></p>
-    </div>`;
+    return block('work', `<button type="button" class="p" onclick="addWorker()">+ Worker</button>`);
 }
 function staffBlock() {
-    const tot = sum(D.staff, r => n(r.salary));
-    const nameRows = D.staffNames.map((s,i)=>`<tr><td>${esc(s)}</td>
-        <td><button class="p sm" onclick="lRen('staffNames',${i},['staff'],'name')">Rename</button>
-        <button class="del" onclick="lDel('staffNames',${i},['staff'],'name')">Delete</button></td></tr>`).join('');
-    const salRows = D.staff.map((s,i)=>`<tr><td>${esc(s.name)}</td>
-        <td><input type="number" step="any" style="min-width:90px;width:130px" value="${esc(s.salary)}" onchange="setStaffSalary(${i},this.value)"></td>
-        <td><button class="del" onclick="del('staff',${i})">Delete</button></td></tr>`).join('');
-    return `<div class="card"><h3>Staff names</h3>
-    <div class="tw"><table>
-        <tr><th>Staff</th><th>Actions</th></tr>
-        ${nameRows}
-    </table></div>
-    ${D.staffNames.length ? '' : '<p class="mu">No staff yet. Click + Staff below to add a name.</p>'}
-    </div>
-    <div class="card"><h3>${sec.staff.t}</h3>
-    ${form(sec.staff,`<button type="button" class="p" onclick="lAdd('staffNames','New staff name')">+ Staff</button>`)}
-    ${D.staff.length
-        ? `<div class="tw"><table>
-            <tr><th>Staff</th><th>Monthly salary ₹</th><th></th></tr>
-            ${salRows}
-            <tr><th>Total</th><th>₹${f(tot)}</th><th></th></tr>
-           </table></div>`
-        : '<p class="mu">No salaries added yet.</p>'}
+    return `<div class="card">
+      <h3>Staff monthly salary</h3>
+      <form onsubmit="addStaffEntry(event)">
+        <label>Staff name<input id="stf_name" type="text" placeholder="Staff name"></label>
+        <label>Monthly salary ₹<input id="stf_sal" type="number" step="any" placeholder="0"></label>
+        <button class="p">Add / Update</button>
+      </form>
+      <div class="tw"><table>
+        <tr><th>Staff</th><th>Monthly salary ₹</th><th></th></tr>
+        ${D.staff.map(s => `<tr>
+          <td>${esc(s.name)}</td>
+          <td class="money">₹${f(n(s.salary))}</td>
+          <td><button type="button" class="del" onclick="delStaff('${esc(s.name)}')">Delete</button></td>
+        </tr>`).join('') || '<tr><td colspan="3" class="mu">No staff yet.</td></tr>'}
+      </table></div>
     </div>`;
-}
-let wkSel = null;
-function weekCard() {
-    const base = wkSel || SD();
-    const ws = wkStart(base);
-    const x = new Date(ws+'T00:00');
-    x.setDate(x.getDate()+6);
-    const we = ymd(x);
-    const tot = {}, amt = {};
-    D.work.forEach(r=>{
-        if (r.d >= ws && r.d <= we) {
-            tot[r.name] = (tot[r.name]||0) + hrs(r);
-            amt[r.name] = (amt[r.name]||0) + hrs(r) * wRate(r);
-        }
-    });
-    const names = Object.keys(tot).sort();
-    const allH = sum(names, nm=>tot[nm]);
-    const allA = sum(names, nm=>amt[nm]);
-    const rows = names.map(nm=>
-        `<tr><td>${esc(nm)}</td><td>${f(tot[nm])}</td><td>₹${f(amt[nm])}</td></tr>`
-    ).join('');
-    return `<div class="card"><h3>Weekly hours (Sat–Fri · default ₹${WORKER_RATE}/hr)</h3>
-    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:end">
-        <button type="button" class="gh sm" onclick="shiftWeek(-1)">◀ Previous</button>
-        <label>Pick any date in the week
-            <input type="date" value="${esc(base)}" onchange="setWeek(this.value)">
-        </label>
-        <button type="button" class="gh sm" onclick="shiftWeek(1)">Next ▶</button>
-        <button type="button" class="gh sm" onclick="setWeek('')">Home date week</button>
-    </div>
-    <p class="mu">Week: <b>${esc(dm(ws))}</b> to <b>${esc(dm(we))}</b></p>
-    ${names.length
-        ? `<div class="tw"><table>
-            <tr><th>Worker name</th><th>Total hours</th><th>Amount ₹</th></tr>
-            ${rows}
-            <tr><th>Total</th><th>${f(allH)}</th><th>₹${f(allA)}</th></tr>
-           </table></div>`
-        : '<p class="mu">No worker hours in this week.</p>'}
-    </div>`;
-}
-function setWeek(v) {
-    wkSel = v || null;
-    go('Workers');
-}
-function shiftWeek(k) {
-    const x = new Date((wkSel || SD())+'T00:00');
-    x.setDate(x.getDate()+7*k);
-    wkSel = ymd(x);
-    go('Workers');
 }
 function wkTable() {
-    return `<div class="card">
-    <button type="button" class="p" style="margin-bottom:10px" onclick="downloadWorkMonth()">Download dashboard (Excel)</button>
-    <button type="button" class="p" style="margin-bottom:10px" onclick="downloadWorkWeek()">Download week dashboard (Sat–Fri)</button>
-    <h3>Workers</h3><div class="tw"><table>
-    <tr><th>Worker</th><th>Total hours</th><th>Wages ₹</th><th>Paid ₹</th><th>Actions</th></tr>
-    ${D.workers.map((w,i)=>`<tr><td>${esc(w)}</td>
-    <td>${f(sum(D.work.filter(r=>r.name===w),hrs))}</td>
-    <td>${f(sum(D.work.filter(r=>r.name===w),r=>hrs(r)*wRate(r)))}</td>
-    <td>${f(sum(D.pay.filter(r=>r.name===w),r=>n(r.amt)))}</td>
-    <td><button class="p sm" onclick="lRen('workers',${i},['work','pay'],'name')">Rename</button>
-    <button class="del" onclick="lDel('workers',${i},['work','pay'],'name')">Delete</button></td></tr>`).join('')}
-    </table></div>${D.workers.length?'':'<p class="mu">Add a worker with + Worker in the Worker hours form above.</p>'}</div>`;
-}
-function supTable() {
-    const sd = SD();
-    let dayTot = 0, allTot = 0;
-    const rows = D.suppliers.map((s,i)=>{
-        const dayKg = sum(D.leaf.filter(r=>r.sup===s && r.d===sd), r=>n(r.kg));
-        const allKg = sum(D.leaf.filter(r=>r.sup===s), r=>n(r.kg));
-        dayTot += dayKg;
-        allTot += allKg;
-        return `<tr><td>${esc(s)}</td>
-        <td><input type="number" step="any" style="min-width:80px;width:90px" value="${esc(D.price[s]??'')}" onchange="setPrice(${i},this.value)"></td>
-        <td><b>${f(dayKg)}</b></td>
-        <td>${f(allKg)}</td>
-        <td><button class="p sm" onclick="renSup(${i})">Rename</button>
-        <button class="del" onclick="delSup(${i})">Delete</button></td></tr>`;
-    }).join('');
-    return `<div class="card">
-    <button type="button" class="p" style="margin-bottom:10px" onclick="downloadLeafMonth()">Download month dashboard (Excel)</button>
-    <div class="chead">
-        <h3>Suppliers — ${esc(dm(sd))}</h3>
-        <label style="flex-direction:row;align-items:center;gap:8px">Selected date
-            <input type="date" class="date-edit" value="${esc(sd)}" onchange="D.selDate=this.value;save();go('Green leaf')">
-        </label>
-    </div>
-    <div class="tw"><table>
-    <tr><th>Supplier</th><th>Price/kg ₹</th><th>Selected date (${esc(dm(sd))}) kg</th><th>Total (kg)</th><th>Actions</th></tr>
-    ${rows}
-    <tr><th>Total</th><th></th><th>${f(dayTot)}</th><th>${f(allTot)}</th><th></th></tr>
-    </table></div></div>`;
-}
-function dailyTable() {
-    const m={};
-    D.leaf.forEach(r=>{m[r.d]=(m[r.d]||0)+n(r.kg)});
-    const ds=Object.keys(m).sort().reverse();
-    return `<div class="card"><h3>Daily green leaf total (kg)</h3><div class="tw"><table>
-    <tr><th>Date</th><th>Total (kg)</th></tr>
-    ${ds.map(d=>`<tr><td>${esc(dm(d))}</td><td><b>${f(m[d])}</b></td></tr>`).join('')}
-    </table></div></div>`;
-}
-function inPeriod(d){
-    if(!d)return false;
-    const sd=SD();
-    if(chartMode==='daily')return d===sd;
-    if(chartMode==='weekly'){
-        const x=new Date(sd+'T00:00');
-        x.setDate(x.getDate()-6);
-        return d>=ymd(x)&&d<=sd;
-    }
-    if(chartMode==='monthly')return d.slice(0,7)===sd.slice(0,7);
-    return d.slice(0,4)===sd.slice(0,4);
-}
-function periodLabel(){
-    const sd=SD();
-    if(chartMode==='daily')return dm(sd);
-    if(chartMode==='weekly')return 'last 7 days to '+dm(sd);
-    if(chartMode==='monthly')return sd.slice(5,7)+'/'+sd.slice(0,4);
-    return sd.slice(0,4);
-}
-function supMonth() {
-    return D.suppliers.map((s,i)=>{
-        const kg=sum(D.leaf.filter(r=>r.sup===s&&inPeriod(r.d)),r=>n(r.kg));
-        const amt=kg*n(D.price[s]);
-        return {s,kg,amt,c:COL[i%COL.length]};
-    });
-}
-function pie(items,emptyMsg) {
-    const tot=sum(items,x=>x.v);
-    if(!tot)return '<p class="mu">'+(emptyMsg||'No data in this period.')+'</p>';
-    window._pie={items,tot};
-    const R=90,r=56,m=(R+r)/2,w=R-r;
-    const P=(rad,t)=>[100+rad*Math.sin(t),100-rad*Math.cos(t)];
-    let a=0,out='';
-    items.forEach((x,i)=>{
-        if(!x.v)return;
-        const fr=x.v/tot;
-        if(fr>0.9999) {
-            out+=`<circle class="ps" data-i="${i}" cx="100" cy="100" r="${m}" fill="none" stroke="${x.c}" stroke-opacity=".82" stroke-width="${w}"/>`;
-            return;
-        }
-        const a2=a+fr*2*Math.PI;
-        const [x1,y1]=P(R,a),[x2,y2]=P(R,a2),[x3,y3]=P(r,a2),[x4,y4]=P(r,a);
-        const big=fr>.5?1:0;
-        out+=`<path class="ps" data-i="${i}" style="animation-delay:${i*90}ms" d="M${x1} ${y1}A${R} ${R} 0 ${big} 1 ${x2} ${y2}L${x3} ${y3}A${r} ${r} 0 ${big} 0 ${x4} ${y4}Z" fill="${x.c}" fill-opacity=".82" stroke="rgba(255,255,255,.55)" stroke-width="1.6" stroke-linejoin="round"/>`;
-        a=a2;
-    });
-    const ring=`M100 ${100-R}A${R} ${R} 0 1 1 100 ${100+R}A${R} ${R} 0 1 1 100 ${100-R}ZM100 ${100-r}A${r} ${r} 0 1 0 100 ${100+r}A${r} ${r} 0 1 0 100 ${100-r}Z`;
-    return `<div class="pie" onmouseleave="pieReset()">
-    <svg viewBox="0 0 200 200" width="230" height="230" onmouseover="pieOver(event)" onclick="pieOver(event)">
-    <defs>
-    <radialGradient id="pg1" cx=".28" cy=".18" r=".85"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset=".45" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></radialGradient>
-    <radialGradient id="pg2" cx=".35" cy=".25" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset="1" stop-color="#fff" stop-opacity=".04"/></radialGradient>
-    <filter id="pb" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter>
-    </defs>
-    <circle cx="100" cy="100" r="${R+2}" fill="rgba(255,255,255,.06)"/>
-    <g>${out}</g>
-    <path d="${ring}" fill="url(#pg1)" fill-rule="evenodd" pointer-events="none"/>
-    <circle cx="100" cy="100" r="${R}" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="1.2" pointer-events="none"/>
-    <circle cx="100" cy="100" r="${r}" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.2" pointer-events="none"/>
-    <path d="M${P(R-4,-2.5)[0]} ${P(R-4,-2.5)[1]}A${R-4} ${R-4} 0 0 1 ${P(R-4,-1.1)[0]} ${P(R-4,-1.1)[1]}" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="3" stroke-linecap="round" filter="url(#pb)" pointer-events="none"/>
-    <circle cx="100" cy="100" r="${r-5}" fill="url(#pg2)" stroke="rgba(255,255,255,.3)" stroke-width="1" pointer-events="none"/>
-    <text id="pc1" x="100" y="99" text-anchor="middle" font-size="22" font-weight="700" fill="#e6eee4" pointer-events="none"></text>
-    <text id="pc2" x="100" y="117" text-anchor="middle" font-size="9.5" fill="#9fb3a3" pointer-events="none"></text>
-    </svg></div>`;
-}
-function pieReset(){
-    const p=window._pie,a=document.getElementById('pc1'),b=document.getElementById('pc2');
-    if(!p||!a)return;
-    a.textContent=f(p.tot);
-    b.textContent='kg total';
-    document.querySelectorAll('.ps').forEach(e=>e.classList.remove('hot'));
-}
-function pieOver(e){
-    const el=e.target.closest&&e.target.closest('.ps');
-    if(!el||!window._pie)return;
-    const x=window._pie.items[+el.dataset.i];
-    document.getElementById('pc1').textContent=f(x.v);
-    document.getElementById('pc2').textContent=x.n+' · '+f(x.v/window._pie.tot*100,1)+'%';
-    document.querySelectorAll('.ps').forEach(p=>p.classList.toggle('hot',p===el));
-}
-const MODES = [
-    ['daily','Daily'],
-    ['weekly','Weekly'],
-    ['monthly','Monthly'],
-    ['yearly','Yearly']
-];
-function supBody() {
-    const R = supMonth();
-    const S = k => sum(R,x=>x[k]);
-    const tk = S('kg');
-    return `<div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center">
-    <div>${pie(R.map(x=>({v:Math.max(0,x.kg),c:x.c,n:x.s})),'No green leaf in this period.')}</div>
-    <div class="tw" style="flex:1;min-width:260px">
-    <table>
-    <tr><th>Supplier</th><th>kg</th><th>%</th><th>Amount ₹</th></tr>
-    ${R.map(x=>`<tr>
-    <td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${x.c};margin-right:6px"></span>${esc(x.s)}</td>
-    <td>${f(x.kg)}</td><td>${tk?f(x.kg/tk*100,1):0}%</td>
-    <td>${f(x.amt)}</td>
-    </tr>`).join('')}
-    <tr><th>Total</th><th>${f(tk)}</th><th></th><th>${f(S('amt'))}</th></tr>
-    </table></div></div>`;
-}
-function supCard() {
-    const seg = MODES.map(([m,lbl])=>`<button type="button" data-m="${m}" class="${m===chartMode?'on':''}" onclick="setChart('${m}')">${lbl}</button>`).join('');
-    return `<div class="card" id="supCard">
-    <div class="chead"><h3>Green leaf supply — <span id="supTitle">${esc(periodLabel())}</span></h3>
-    <div class="seg period" data-m="${chartMode}"><i class="sind"></i>${seg}</div></div>
-    <div id="supBody">${supBody()}</div>
-    </div>`;
-}
-async function renSup(i) {
-    const o=D.suppliers[i];
-    const s=await askText('Rename supplier',o);
-    if(!s||!s.trim()||s.trim()===o)return;
-    const nn=s.trim();
-    if (D.suppliers.some((y,idx) => idx !== i && normName(y) === normName(nn))) return notify('That supplier already exists');
-    D.suppliers[i]=nn;
-    D.leaf.forEach(r=>{if(r.sup===o)r.sup=nn});
-    D.sp.forEach(r=>{if(r.sup===o)r.sup=nn});
-    if(D.price[o]!==undefined) {
-        D.price[nn]=D.price[o];
-        delete D.price[o];
-    }
-    save();
-    go(cur);
-}
-async function delSup(i) {
-    const o=D.suppliers[i];
-    const c=D.leaf.filter(r=>r.sup===o).length;
-    if(!await askConfirm('Delete supplier "'+o+'"?'+(c?'\n'+c+' existing leaf entries keep this name and stay in the records.':'')))return;
-    D.suppliers.splice(i,1);
-    delete D.price[o];
-    save();
-    go(cur);
-}
-async function newSup() {
-    const s=await askText('New supplier name');
-    if (!s || !s.trim()) return;
-    const nn = s.trim();
-    if (D.suppliers.some(y => normName(y) === normName(nn))) return notify('That supplier already exists.');
-    D.suppliers.push(nn);
-    save();
-    go(cur);
-}
-function lAddWorker() {
-    lAdd('workers','New worker name');
-}
-/* =========================================================
-   TOAST, MODAL AND CHART
-   ========================================================= */
-let toastT;
-function notify(msg){
-    const t=document.getElementById('toast');
-    t.textContent=msg;
-    t.classList.add('show');
-    clearTimeout(toastT);
-    toastT=setTimeout(()=>t.classList.remove('show'),Math.min(7000,2200+String(msg).length*30));
-}
-function modal(o){
-    return new Promise(res=>{
-        const d=document.getElementById('dlg');
-        d.querySelector('h3').textContent=o.title;
-        const p=d.querySelector('p');
-        p.textContent=o.msg||'';
-        p.style.display=o.msg?'':'none';
-        const i=d.querySelector('input');
-        i.style.display=o.input?'':'none';
-        i.value=o.val||'';
-        const ok=d.querySelector('.ok');
-        ok.textContent=o.ok||'OK';
-        ok.className='ok '+(o.danger?'del':'p');
-        let done=false;
-        const fin=v=>{if(done)return;done=true;d.close();res(v)};
-        d.querySelector('form').onsubmit=e=>{e.preventDefault();fin(o.input?i.value:true)};
-        d.querySelector('.cancel').onclick=()=>fin(o.input?null:false);
-        d.oncancel=e=>{e.preventDefault();fin(o.input?null:false)};
-        d.showModal();
-        if(o.input){i.focus();i.select();}
-    });
-}
-const askText=(title,val='')=>modal({title,val,input:true,ok:'Save'});
-const askConfirm=(msg,ok='Delete',danger=true)=>modal({title:'Please confirm',msg,ok,danger});
-let chartMode='daily';
-const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const DAY=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-const ymd=x=>[x.getFullYear(),String(x.getMonth()+1).padStart(2,'0'),String(x.getDate()).padStart(2,'0')].join('-');
-function swapBody(){
-    const body=document.getElementById('supBody');
-    body.classList.remove('swap');
-    body.innerHTML=supBody();
-    void body.offsetWidth;
-    body.classList.add('swap');
-    pieReset();
-}
-function morph(seg){
-    seg.classList.remove('morph');
-    void seg.offsetWidth;
-    seg.classList.add('morph');
-    setTimeout(()=>seg.classList.remove('morph'),340);
-}
-function setChart(m){
-    chartMode=m;
-    const c=document.getElementById('supCard');
-    const seg=c.querySelector('.seg.period');
-    seg.dataset.m=m;
-    morph(seg);
-    seg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
-    document.getElementById('supTitle').textContent=periodLabel();
-    swapBody();
-}
-let cur='Home';
-const TINT={Home:'#6fe08a','Green leaf':'#6fe08a',Firewood:'#f0a83a',Workers:'#5fb4f0',Bags:'#c58cf0','Tea stock':'#e8c070','Tea waste':'#a9c47a',EB:'#f5d84a',Service:'#f08a6a','M/C Tool':'#9fc0dc',History:'#f0a0c0',Accounts:'#7be0a8',Report:'#5fe0d0'};
-const ICON={Home:'','Green leaf':'',Firewood:'',Workers:'',Bags:'️','Tea stock':'','Tea waste':'♻️',EB:'⚡',Service:'','M/C Tool':'️',History:'',Accounts:'',Report:''};
-function addRem(e) {
-    e.preventDefault();
-    D.rem.push(rm.value);
-    save();
-    go('Home');
-}
-function pageHead(p){
-    const title=p;
-    let sub='';
-    try{sub=new Date(SD()+'T00:00').toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});}catch(e){}
-    return `<div class="ptitle"><div class="pi">${ICON[p]||'•'}</div><div><h2>${title}</h2><p>${sub?'Working date · '+sub:''}</p></div></div>`;
-}
-function countUp(){
-    if(prefersReducedMotion())return;
-    document.querySelectorAll('#app .stat b').forEach((el,idx)=>{
-        const t=el.textContent.trim();
-        if(!/^-?[\d,]+(\.\d+)?$/.test(t))return;
-        const v=parseFloat(t.replace(/,/g,''));
-        if(!v)return;
-        const dec=(t.split('.')[1]||'').length;
-        const delay=idx*45;
-        const dur=700;
-        const t0=performance.now()+delay;
-        const step=now=>{
-            if(now<t0){requestAnimationFrame(step);return;}
-            const k=Math.min((now-t0)/dur,1);
-            const e=k===1?1:1-Math.pow(2,-10*k);
-            if(k<1){
-                el.textContent=(v*e).toLocaleString('en-IN',{minimumFractionDigits:dec,maximumFractionDigits:dec});
-                requestAnimationFrame(step);
-            } else {
-                el.textContent=t;
-            }
-        };
-        requestAnimationFrame(step);
-    });
-}
-const nav=document.getElementById('nav');
-const app=document.getElementById('app');
-let lastIndX=null;
-function buildNav(){
-    nav.innerHTML='<div class="ind"></div>'+Object.keys(pages).map(k=>
-        `<button data-p="${k}" onclick="go('${k}')"><i>${ICON[k]||'•'}</i>${k}</button>`
-    ).join('');
-}
-function placeInd(instant){
-    const on=nav.querySelector('button.on'),ind=nav.querySelector('.ind');
-    if(!on||!ind)return;
-    const x=on.offsetLeft,w=on.offsetWidth;
-    if(instant||lastIndX===null){ind.style.transition='none';}
-    const moved=lastIndX!==null&&Math.abs(lastIndX-x)>4;
-    ind.style.setProperty('--x',x+'px');
-    ind.style.width=w+'px';
-    if(instant||lastIndX===null){void ind.offsetWidth;ind.style.transition='';}
-    else if(moved){
-        ind.classList.add('glide');
-        setTimeout(()=>ind.classList.remove('glide'),220);
-    }
-    lastIndX=x;
-    nav.scrollLeft=x-(nav.clientWidth-w)/2;
-}
-function go(p) {
-    cur=p;
-    nav.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
-    placeInd(false);
-    const changed=window.lastPage!==p;
-    window.lastPage=p;
-    app.classList.remove('enter');
-    root.style.setProperty('--tint',TINT[p]||'#6fe08a');
-    app.innerHTML=pageHead(p)+pages[p]();
-    pieReset();
-    initTextareas();
-    if(changed){void app.offsetWidth;app.classList.add('enter');window.scrollTo({top:0,behavior:'smooth'});countUp();}
-}
-let activeTilt=null,ptrEvt=null,ptrRaf=0;
-document.addEventListener('pointermove',e=>{
-    if(e.pointerType==='touch')return;
-    ptrEvt=e;
-    if(!ptrRaf)ptrRaf=requestAnimationFrame(ptrFrame);
-},{passive:true});
-function ptrFrame(){
-    ptrRaf=0;
-    const e=ptrEvt;
-    if(!e)return;
-    const g=e.target.closest&&e.target.closest('.card,.stat');
-    if(activeTilt&&activeTilt!==g){
-        activeTilt.style.transform='';
-        activeTilt=null;
-    }
-    if(!g||!g.isConnected)return;
-    const r=g.getBoundingClientRect();
-    const x=e.clientX-r.left,y=e.clientY-r.top;
-    g.style.setProperty('--mx',x.toFixed(0)+'px');
-    g.style.setProperty('--my',y.toFixed(0)+'px');
-    if(g.classList.contains('stat')&&!prefersReducedMotion()){
-        const rx=((y/r.height)-0.5)*-5.5;
-        const ry=((x/r.width)-0.5)*6.5;
-        g.style.transform=`translate3d(0,-4px,0) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
-        activeTilt=g;
-    }
-}
-document.addEventListener('pointerout',e=>{
-    if(activeTilt&&(!e.relatedTarget||!activeTilt.contains(e.relatedTarget))){
-        activeTilt.style.transform='';
-        activeTilt=null;
-    }
-},{passive:true});
-document.addEventListener('pointerdown',e=>{
-    const b=e.target.closest&&e.target.closest('button.p,.del,button.gh,.seg button');
-    if(!b||prefersReducedMotion())return;
-    const r=b.getBoundingClientRect(),d=Math.max(r.width,r.height)*1.9;
-    const s=document.createElement('span');
-    s.className='rip';
-    s.style.cssText='width:'+d+'px;height:'+d+'px;left:'+(e.clientX-r.left-d/2)+'px;top:'+(e.clientY-r.top-d/2)+'px';
-    b.appendChild(s);
-    setTimeout(()=>s.remove(),650);
-});
-let rzT=0;
-addEventListener('resize',()=>{
-    clearTimeout(rzT);
-    rzT=setTimeout(()=>{placeInd(true);initTextareas();},140);
-});
-if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{placeInd(true);initTextareas();});
-(function(){
-    if(prefersReducedMotion())return;
-    const c=document.createElement('div');
-    c.className='leafbg';
-    for(let i=0;i<8;i++){
-        const s=document.createElement('span');
-        const sz=8+Math.random()*18;
-        s.style.width=sz+'px';
-        s.style.height=sz+'px';
-        s.style.left=(4+Math.random()*92)+'%';
-        s.style.animationDuration=(22+Math.random()*22)+'s';
-        s.style.animationDelay=(-Math.random()*36)+'s';
-        c.appendChild(s);
-    }
-    document.body.prepend(c);
-})();
-buildNav();
-go('Home');
-loadFromServer(false);
-</script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6c7b04b4f8a7c1e',t:'MTc5NzY5Njc0NA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6c7b04b4f8a7c1e',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
-</html>
+    const w0 = wkStart(SD());
+    const w6 = wkEnd(w0);
+    const rows = D.workers.map(w => {
+      const recs = D.work.filter(r => normName(r.name) === normName(w.name) && r.d >= w0 && r.d <= w6);
+      const h = sum(recs, hrs);
+      const amt = sum(recs, r => hrs(r) * wRate(r));
+      return { name:w.name, sex:w.sex, h, amt, rate:rate
