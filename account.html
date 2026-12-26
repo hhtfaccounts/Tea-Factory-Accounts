@@ -827,9 +827,7 @@ const defaultData = () => ({
     oldStock:0,
     wasteBase:1909,
     ebBase:19167.83,
-    wsex:{},
-    delMode:'name',
-    delModeFire:'name'
+    wsex:{}
 });
 function normaliseData(data) {
     const defaults = defaultData();
@@ -846,8 +844,6 @@ function normaliseData(data) {
     if (!data.price || typeof data.price !== 'object' || Array.isArray(data.price)) data.price = {};
     if (!data.fprice || typeof data.fprice !== 'object' || Array.isArray(data.fprice)) data.fprice = {};
     if (!data.wsex || typeof data.wsex !== 'object' || Array.isArray(data.wsex)) data.wsex = {};
-    if (data.delMode !== 'all' && data.delMode !== 'name') data.delMode = 'name';
-    if (data.delModeFire !== 'all' && data.delModeFire !== 'name') data.delModeFire = 'name';
     if (data.selDate && !/^\d{4}-\d{2}-\d{2}$/.test(String(data.selDate))) delete data.selDate;
     return Object.assign(defaults, data);
 }
@@ -1047,13 +1043,6 @@ const T = () => {
         String(d.getDate()).padStart(2,'0')
     ].join('-');
 };
-const ymd = d => {
-    if (d instanceof Date) {
-        return [d.getUTCFullYear(), String(d.getUTCMonth()+1).padStart(2,'0'),
-                String(d.getUTCDate()).padStart(2,'0')].join('-');
-    }
-    return String(d || '').slice(0,10);
-};
 const SD = () => D.selDate || T();
 const dm = d => d && d.length >= 10
     ? d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(2,4)
@@ -1101,9 +1090,6 @@ const hrs = r => {
 const BAGS = ['HD Premium','Harihara Tea'];
 const sum = (a,fn) => a.reduce((s,r)=>s+fn(r),0);
 const prefersReducedMotion = () => false;
-const fNet = r => n(r.loaded) - n(r.empty);
-const fAmt = r => fNet(r) * n((D.fprice || {})[r.sup]);
-const ebAmt = r => n(r.amt);
 const ebOpening = () => {
     if (D.eb.length) return D.eb[D.eb.length-1].close;
     return (D.ebBase === '' || D.ebBase == null) ? 19167.83 : n(D.ebBase);
@@ -1117,7 +1103,7 @@ leaf:{
 fire:{
     t:'Firewood',k:'fire',
     F:[['d','Date','date'],['sup','Supplier','fsel'],['type','Firewood type','ftsel'],['loaded','Loaded (kg)','number'],['empty','Empty (kg)','number']],
-    C:[['Net kg',r=>f(fNet(r))],['Amount ₹',r=>f(fAmt(r))]]
+    C:[['Net kg',r=>f(n(r.loaded)-n(r.empty))],['Amount ₹',r=>f(fAmt(r))]]
 },
 work:{
     t:'Worker hours',k:'work',
@@ -1178,12 +1164,11 @@ notes:{
 function wkStart(d) {
     const x = new Date(d+'T00:00');
     x.setDate(x.getDate()-((x.getDay()+1)%7));
-    return [x.getFullYear(), String(x.getMonth()+1).padStart(2,'0'), String(x.getDate()).padStart(2,'0')].join('-');
-}
-function wkEnd(w0) {
-    const x = new Date(w0+'T00:00');
-    x.setDate(x.getDate()+6);
-    return [x.getFullYear(), String(x.getMonth()+1).padStart(2,'0'), String(x.getDate()).padStart(2,'0')].join('-');
+    return [
+        x.getFullYear(),
+        String(x.getMonth()+1).padStart(2,'0'),
+        String(x.getDate()).padStart(2,'0')
+    ].join('-');
 }
 function form(s,extra='') {
     const inp = ([k,l,t]) => {
@@ -1197,6 +1182,7 @@ function form(s,extra='') {
         }
         if (t==='fsel'||t==='ftsel'||t==='ssel') {
             const list = t==='fsel' ? D.fsup
+                       : t==='wsel' ? D.workers
                        : t==='ssel' ? D.staffNames
                        : D.ftypes;
             return `<label>${l}<select id="${id}">${list.map(x=>`<option>${esc(x)}</option>`).join('')}</select></label>`;
@@ -1370,12 +1356,6 @@ function historyBlock() {
    ACCOUNTS (credit / debit / printable report)
    ========================================================= */
 const accBalance = () => sum(D.cr,r=>n(r.amt)) - sum(D.dr,r=>n(r.amt));
-const RR = {};
-function rg(prefix) {
-    if (RR[prefix]) return RR[prefix];
-    const t = T();
-    return [t.slice(0,7) + '-01', t];
-}
 const accRange = () => rg('acc');
 function capAmt(el,hid) {
     let v = el.value;
@@ -1750,7 +1730,8 @@ Report() {
     })+dataToolsCards();
 }
 };
-/* Accounts vs Report reconciliation */
+/* Accounts vs Report reconciliation — every total is computed once and
+   shown in both places, so a mismatch is visible immediately. */
 function reconcileCard() {
     const a = sum(D.cr,r=>n(r.amt)) - sum(D.dr,r=>n(r.amt));
     const b = accCheck();
@@ -1851,7 +1832,9 @@ function loadLib(name) {
     });
     return libPromises[name];
 }
-/* ---------- formal Excel workbook (ExcelJS) ---------- */
+/* ---------- formal Excel workbook (ExcelJS) ----------
+   Data sheets keep their header in row 1 and use the same sheet names, so
+   "Load from Excel" can still read the file back in. */
 const XL = {
     GREEN:'FF14532D', MID:'FF1F8A52', SOFT:'FFE3F3E8', PALE:'FFF4FAF6', GOLD:'FFFFF1C2',
     WHITE:'FFFFFFFF', GREY:'FF5F7566', LINE:'FFCFE3D6', INK:'FF1B2B22', BLUE:'FF1D4ED8', PINK:'FFC2185B'
@@ -1868,6 +1851,7 @@ const xlDate = v => {
 const xlSexTone = nm => isFem(nm) ? XL.PINK : XL.BLUE;
 const XL_MONEY = '#,##0.00';
 
+/* one formatted table sheet: cols = [{lbl, kind:'date'|'num'|'text', fmt, tone}], rows = arrays of values */
 function xlSheet(wb, name, cols, rows, o) {
     o = o || {};
     const thin = {style:'thin', color:{argb:XL.LINE}};
@@ -1932,6 +1916,7 @@ function xlSheet(wb, name, cols, rows, o) {
     ws.headerFooter.oddFooter = '&L&8Harihara Tea Factory&C&8Page &P of &N&R&8Printed &D';
     return ws;
 }
+/* columns/rows of one app section (date cells become real dates, numbers real numbers) */
 function xlSection(k) {
     const F = sec[k].F, Cc = sec[k].C;
     const cols = [
@@ -2207,9 +2192,9 @@ async function askMonthFor() {
 function satWeek(dateStr) {
     const x = new Date(dateStr + 'T00:00');
     if (isNaN(x)) return null;
-    x.setDate(x.getDate() - ((x.getDay() + 1) % 7));
+    x.setDate(x.getDate() - ((x.getDay() + 1) % 7));   /* Saturday */
     const from = ymd(x);
-    x.setDate(x.getDate() + 6);
+    x.setDate(x.getDate() + 6);                         /* Friday */
     return { from, to: ymd(x) };
 }
 function askPeriodFor(opts) {
@@ -2311,7 +2296,8 @@ async function buildMonthWorkbook(kind, period) {
     if (!isMonth) period = { from: period.from, to: period.to, days: periodDays(period) };
     const days = isMonth ? new Date(y, mo, 0).getDate() : period.days.length;
     const monthName = isMonth
-        ? new Date(Date.UTC(y, mo-1, 1)).toLocaleDateString('en-IN', {month:'long', year:'numeric', timeZone:'UTC'})
+        ? new Date(Date.UTC(y, mo-1, 1))
+            .toLocaleDateString('en-IN', {month:'long', year:'numeric', timeZone:'UTC'})
         : (period.from + ' to ' + period.to);
     const norm = normName;
     const inPeriod = r => isMonth
@@ -2319,7 +2305,9 @@ async function buildMonthWorkbook(kind, period) {
         : !!(r && r.d && r.d >= period.from && r.d <= period.to);
     const recs = (D[cfg.recKey] || []).filter(r => r && r.d && inPeriod(r));
 
-    const totals = new Map(), amtTotals = new Map();
+    /* monthly totals per name (trimmed + case-insensitive) */
+    const totals = new Map();
+    const amtTotals = new Map();
     recs.forEach(r => {
         const k = norm(r[cfg.nameField]);
         if (!k) return;
@@ -2331,15 +2319,22 @@ async function buildMonthWorkbook(kind, period) {
     const names = [], keys = [];
     (D[cfg.masterKey] || []).forEach(s => {
         const k = norm(s);
-        if (k && (totals.get(k) || 0) > 0 && !keys.includes(k)) { keys.push(k); names.push(String(s).trim()); }
+        if (k && (totals.get(k) || 0) > 0 && !keys.includes(k)) {
+            keys.push(k);
+            names.push(String(s).trim());
+        }
     });
     recs.forEach(r => {
         const k = norm(r[cfg.nameField]);
-        if (k && (totals.get(k) || 0) > 0 && !keys.includes(k)) { keys.push(k); names.push(String(r[cfg.nameField]).trim()); }
+        if (k && (totals.get(k) || 0) > 0 && !keys.includes(k)) {
+            keys.push(k);
+            names.push(String(r[cfg.nameField]).trim());
+        }
     });
     const nS = names.length;
     if (!nS) return notify(cfg.noneMsg(monthName));
 
+    /* daily grid */
     const cellMap = new Map();
     recs.forEach(r => {
         const k = norm(r[cfg.nameField]);
@@ -2369,11 +2364,13 @@ async function buildMonthWorkbook(kind, period) {
         const L = c => { let s=''; while (c>0) { const k=(c-1)%26; s=String.fromCharCode(65+k)+s; c=Math.floor((c-1)/26); } return s; };
         const GREEN='FF14532D', MID='FF1F8A52', SOFT='FFE3F3E8', PALE='FFF4FAF6', GOLD='FFFFF1C2', WHITE='FFFFFFFF', GREY='FF5F7566';
         const solid = argb => ({type:'pattern', pattern:'solid', fgColor:{argb}});
+        const cfFill = argb => ({type:'pattern', pattern:'solid', fgColor:{argb}, bgColor:{argb}});
         const thin = {style:'thin', color:{argb:'FFCFE3D6'}};
         const med = {style:'medium', color:{argb:MID}};
         const paint = (ws,r1,c1,r2,c2,argb) => {
             for (let r=r1; r<=r2; r++) for (let c=c1; c<=c2; c++) ws.getCell(r,c).fill = solid(argb);
         };
+        /* a real JS Date, so Excel shows the right day under any locale */
         const dayDate = isMonth
             ? d => new Date(Date.UTC(y, mo-1, d))
             : d => new Date(period.days[d-1] + 'T00:00:00Z');
@@ -2386,14 +2383,21 @@ async function buildMonthWorkbook(kind, period) {
         const wb = new ExcelJS.Workbook();
         wb.creator = 'Harihara Tea Factory';
         wb.calcProperties.fullCalcOnLoad = true;
-        const db = wb.addWorksheet('Dashboard', {views:[{showGridLines:false}], properties:{tabColor:{argb:MID}}});
-        const ds = wb.addWorksheet('Data', {views:[{state:'frozen', xSplit:1, ySplit:1, showGridLines:false}], properties:{tabColor:{argb:'FFE0A030'}}});
+        const db = wb.addWorksheet('Dashboard', {
+            views:[{showGridLines:false}],
+            properties:{tabColor:{argb:MID}}
+        });
+        const ds = wb.addWorksheet('Data', {
+            views:[{state:'frozen', xSplit:1, ySplit:1, showGridLines:false}],
+            properties:{tabColor:{argb:'FFE0A030'}}
+        });
 
+        /* ============ DATA SHEET ============ */
         ['Date', ...names, 'Total'].forEach((h,i)=>{
             const c = ds.getCell(1, i+1);
             c.value = h;
             c.font = {bold:true, color:{argb:WHITE}};
-            c.fill = solid(MID);
+            c.fill = solid((cfg.nameWord === 'worker' && i >= 1 && i <= nS) ? (isFem(names[i-1]) ? 'FFD6458F' : 'FF2F6FD0') : MID);
             c.alignment = {horizontal:'center', vertical:'middle', wrapText:true};
         });
         ds.getRow(1).height = 32;
@@ -2435,11 +2439,25 @@ async function buildMonthWorkbook(kind, period) {
         ds.getColumn(1).width = 14;
         for (let c=2; c<=1+nS; c++) ds.getColumn(c).width = 15;
         ds.getColumn(totC).width = 14;
-        ds.addConditionalFormatting({ref:`B2:${lastSup}${lastR}`, rules:[{type:'colorScale', priority:1, cfvo:[{type:'min'},{type:'max'}], color:[{argb:'FFFFFFFF'},{argb:'FF63BE7B'}]}]});
-        ds.addConditionalFormatting({ref:`${totCol}2:${totCol}${lastR}`, rules:[{type:'colorScale', priority:2, cfvo:[{type:'min'},{type:'max'}], color:[{argb:'FFFFFFFF'},{argb:'FFF4B183'}]}]});
-        ds.addConditionalFormatting({ref:`A2:A${lastR}`, rules:[{type:'expression', priority:3, formulae:[`WEEKDAY($A2)=1`], style:{font:{bold:true, color:{argb:'FFC0392B'}}}}]});
+        ds.addConditionalFormatting({
+            ref:`B2:${lastSup}${lastR}`,
+            rules:[{type:'colorScale', priority:1, cfvo:[{type:'min'},{type:'max'}], color:[{argb:'FFFFFFFF'},{argb:'FF63BE7B'}]}]
+        });
+        ds.addConditionalFormatting({
+            ref:`${totCol}2:${totCol}${lastR}`,
+            rules:[{type:'colorScale', priority:2, cfvo:[{type:'min'},{type:'max'}], color:[{argb:'FFFFFFFF'},{argb:'FFF4B183'}]}]
+        });
+        ds.addConditionalFormatting({
+            ref:`A2:A${lastR}`,
+            rules:[{
+                type:'expression', priority:3,
+                formulae:[`WEEKDAY($A2)=1`],
+                style:{font:{bold:true, color:{argb:'FFC0392B'}}}
+            }]
+        });
         ds.pageSetup = {orientation:'landscape', fitToPage:true, fitToWidth:1, fitToHeight:0};
 
+        /* ============ DASHBOARD SHEET ============ */
         const SELC = '$B$4';
         const IDX = `IF(${SELC}="${cfg.allLabel}",${nS+1},IFERROR(MATCH(${SELC},Data!$B$1:$${lastSup}$1,0),${nS+1}))`;
         const SEL = `INDEX(Data!$B$2:$${totCol}$${lastR},0,${IDX})`;
@@ -2449,6 +2467,7 @@ async function buildMonthWorkbook(kind, period) {
         db.getColumn(4).width = 32;
         db.getColumn(5).width = 3;
 
+        /* hidden dropdown list (J) + optional amount/wage table (K) */
         [cfg.allLabel, ...names].forEach((s,i)=>{ db.getCell(2+i, 10).value = s; });
         if (cfg.extraMode === 'amount') {
             db.getCell(2, 11).value = grandAmt;
@@ -2468,6 +2487,7 @@ async function buildMonthWorkbook(kind, period) {
         banner(2, `${isMonth ? monthName : 'Week ' + period.from + ' → ' + period.to} · ${days} day${days===1?'':'s'} · ${nS} ${cfg.nameWord}${nS===1?'':'s'}`, MID, 10);
         db.getRow(1).height = 26;
 
+        /* supplier dropdown */
         db.getCell(4,1).value = 'SELECT ' + (cfg.nameWord === 'worker' ? 'WORKER' : 'SUPPLIER') + ' ▼';
         db.getCell(4,1).font = {bold:true, color:{argb:GREEN}};
         db.getCell(4,1).alignment = {vertical:'middle', indent:1};
@@ -2489,10 +2509,16 @@ async function buildMonthWorkbook(kind, period) {
         db.getCell(4,4).alignment = {vertical:'middle', indent:1};
         db.getRow(4).height = 22;
 
+        /* key numbers */
         banner(6, 'KEY NUMBERS', MID, 10);
         let extraFm, extraRes;
-        if (cfg.extraMode === 'madeTea') { extraFm = `SUM(${SEL})/4`; extraRes = grand/4; }
-        else { extraFm = `IFERROR(INDEX($K$2:$K$${2+nS},MATCH(${SELC},$J$2:$J$${2+nS},0)),0)`; extraRes = grandAmt; }
+        if (cfg.extraMode === 'madeTea') {
+            extraFm = `SUM(${SEL})/4`;
+            extraRes = grand/4;
+        } else {
+            extraFm = `IFERROR(INDEX($K$2:$K$${2+nS},MATCH(${SELC},$J$2:$J$${2+nS},0)),0)`;
+            extraRes = grandAmt;
+        }
         const kp = [
             [cfg.totalKeyLabel, `SUM(${SEL})`, grand, '#,##0.00'],
             ['Share of ' + (isMonth ? 'the month' : 'the week'), `IF(Data!$${totCol}$${totR}=0,0,SUM(${SEL})/Data!$${totCol}$${totR})`, grand ? 1 : 0, '0.0%'],
@@ -2519,6 +2545,7 @@ async function buildMonthWorkbook(kind, period) {
             }
         });
 
+        /* name summary */
         const sr0 = 17, sr1 = 16+nS, sTot = 17+nS;
         banner(15, (cfg.nameWord === 'worker' ? 'WORKER SUMMARY' : 'SUPPLIER SUMMARY') + (isMonth ? ' (whole month)' : ' (whole week)'), MID, 10);
         [cfg.nameLabel, cfg.totalLabel, 'Share', 'Volume'].forEach((h,i)=>{
@@ -2532,764 +2559,1023 @@ async function buildMonthWorkbook(kind, period) {
         names.forEach((s,i)=>{
             const r = sr0+i, cl = L(2+i);
             const kg = supTot[i];
-            db.getCell(r, 1).value = s;
-            db.getCell(r, 1).font = {bold:true, color:{argb: cfg.nameWord === 'worker' ? (isFem(s) ? 'FFC2185B' : 'FF1D4ED8') : GREEN}};
-            db.getCell(r, 1).alignment = {vertical:'middle', indent:1};
-            db.getCell(r, 2).value = {formula:`Data!${cl}${totR}`, result:kg};
+            db.getCell(r, 1).value = {formula:`Data!${cl}$1`, result:s};
+            db.getCell(r, 2).value = {formula:`SUM(Data!${cl}$2:${cl}$${lastR})`, result:kg};
+            db.getCell(r, 3).value = {formula:`IF($B$${sTot}=0,0,B${r}/$B$${sTot})`, result:grand ? kg/grand : 0};
+            db.getCell(r, 4).value = {
+                formula:`IF(MAX($B$${sr0}:$B$${sr1})=0,"",REPT("█",ROUND(B${r}/MAX($B$${sr0}:$B$${sr1})*22,0)))`,
+                result: maxSup ? '█'.repeat(Math.round(kg/maxSup*22)) : ''
+            };
             db.getCell(r, 2).numFmt = '#,##0.00';
-            db.getCell(r, 2).alignment = {horizontal:'center'};
-            db.getCell(r, 3).value = {formula:`IF(Data!$${totCol}$${totR}=0,0,Data!${cl}${totR}/Data!$${totCol}$${totR})`, result: grand ? kg/grand : 0};
             db.getCell(r, 3).numFmt = '0.0%';
-            db.getCell(r, 3).alignment = {horizontal:'center'};
-            db.getCell(r, 4).value = maxSup ? '█'.repeat(Math.round(kg/maxSup*20)) : '';
-            db.getCell(r, 4).font = {color:{argb:MID}, size:9};
+            db.getCell(r, 1).font = {bold:true};
+            db.getCell(r, 1).alignment = {indent:1};
+            db.getCell(r, 4).font = {color:{argb:MID}};
             for (let c=1; c<=4; c++) {
-                db.getCell(r,c).fill = solid(i%2 ? PALE : SOFT);
-                db.getCell(r,c).border = {bottom:thin};
+                const cell = db.getCell(r,c);
+                if (i%2===1) cell.fill = solid(PALE);
+                cell.border = {bottom:thin};
+                if (c===2 || c===3) cell.alignment = {horizontal:'center'};
             }
         });
-        db.getCell(sTot, 1).value = 'TOTAL';
-        db.getCell(sTot, 1).font = {bold:true, color:{argb:WHITE}};
-        db.getCell(sTot, 1).alignment = {vertical:'middle', indent:1};
-        db.getCell(sTot, 2).value = {formula:`Data!$${totCol}$${totR}`, result:grand};
+        db.getCell(sTot, 1).value = 'Total';
+        db.getCell(sTot, 2).value = {formula:`SUM(B${sr0}:B${sr1})`, result:grand};
+        db.getCell(sTot, 3).value = {formula:`SUM(C${sr0}:C${sr1})`, result:grand ? 1 : 0};
         db.getCell(sTot, 2).numFmt = '#,##0.00';
-        db.getCell(sTot, 2).alignment = {horizontal:'center'};
-        db.getCell(sTot, 3).value = 1; db.getCell(sTot, 3).numFmt = '0.0%'; db.getCell(sTot, 3).alignment = {horizontal:'center'};
-        for (let c=1; c<=4; c++) { db.getCell(sTot,c).font = {bold:true, color:{argb:WHITE}}; db.getCell(sTot,c).fill = solid(MID); }
+        db.getCell(sTot, 3).numFmt = '0.0%';
+        for (let c=1; c<=4; c++) {
+            const cell = db.getCell(sTot,c);
+            cell.font = {bold:true, color:{argb:GREEN}};
+            cell.fill = solid(SOFT);
+            cell.border = {top:med};
+            cell.alignment = c===1 ? {indent:1} : {horizontal:'center'};
+        }
+
+        /* daily view */
+        const dr0 = sTot+2, dh = dr0+1, d1 = dr0+2, dL = d1+days-1, dT = dL+1;
+        banner(dr0, 'DAILY VIEW (selected ' + cfg.nameWord + ')', MID, 10);
+        ['Date', cfg.selHead, cfg.allHead, 'Volume'].forEach((h,i)=>{
+            const c = db.getCell(dh, 1+i);
+            c.value = h;
+            c.font = {bold:true, color:{argb:GREEN}};
+            c.fill = solid(SOFT);
+            c.alignment = {horizontal:i===0?'left':'center', indent:i===0?1:0};
+            c.border = {bottom:med};
+        });
+        const maxDay = Math.max(0, ...dayTot);
+        for (let d=1; d<=days; d++) {
+            const r = d1+d-1, dr = d+1;
+            const a = db.getCell(r,1), b = db.getCell(r,2), c3 = db.getCell(r,3), v = db.getCell(r,4);
+            a.value = {formula:`Data!A${dr}`, result:dayDate(d)};
+            a.numFmt = 'dd-mm-yyyy';
+            a.alignment = {horizontal:'left', indent:1};
+            a.font = {bold:true, color:{argb:GREEN}};
+            b.value = {formula:`INDEX(Data!$B${dr}:$${totCol}${dr},${IDX})`, result:dayTot[d-1]};
+            b.numFmt = '#,##0.00';
+            b.alignment = {horizontal:'center'};
+            c3.value = {formula:`Data!${totCol}${dr}`, result:dayTot[d-1]};
+            c3.numFmt = '#,##0.00';
+            c3.alignment = {horizontal:'center'};
+            c3.font = {color:{argb:GREY}};
+            v.value = {
+                formula:`IF(MAX($B$${d1}:$B$${dL})=0,"",REPT("█",ROUND(B${r}/MAX($B$${d1}:$B$${dL})*22,0)))`,
+                result: maxDay ? '█'.repeat(Math.round(dayTot[d-1]/maxDay*22)) : ''
+            };
+            v.font = {color:{argb:MID}};
+            for (let k=1; k<=4; k++) {
+                const cell = db.getCell(r,k);
+                if (d%2===0) cell.fill = solid(PALE);
+                cell.border = {bottom:thin};
+            }
+        }
+        db.getCell(dT,1).value = 'Total';
+        db.getCell(dT,2).value = {formula:`SUM(B${d1}:B${dL})`, result:grand};
+        db.getCell(dT,3).value = {formula:`SUM(C${d1}:C${dL})`, result:grand};
+        db.getCell(dT,2).numFmt = '#,##0.00';
+        db.getCell(dT,3).numFmt = '#,##0.00';
+        for (let c=1; c<=4; c++) {
+            const cell = db.getCell(dT,c);
+            cell.font = {bold:true, color:{argb:GREEN}};
+            cell.fill = solid(SOFT);
+            cell.border = {top:med};
+            cell.alignment = c===1 ? {indent:1} : {horizontal:'center'};
+        }
+
+        /* conditional formatting (Dashboard) */
+        db.addConditionalFormatting({
+            ref:`A${sr0}:D${sr1}`,
+            rules:[{
+                type:'expression', priority:1,
+                formulae:[`$A${sr0}=${SELC}`],
+                style:{fill:cfFill('FFFFE699')}
+            }]
+        });
+        db.addConditionalFormatting({
+            ref:`B${d1}:B${dL}`,
+            rules:[{type:'colorScale', priority:2, cfvo:[{type:'min'},{type:'max'}], color:[{argb:'FFFFFFFF'},{argb:'FF63BE7B'}]}]
+        });
+        db.addConditionalFormatting({
+            ref:`A${d1}:A${dL}`,
+            rules:[{
+                type:'expression', priority:3,
+                formulae:[`WEEKDAY($A${d1})=1`],
+                style:{font:{bold:true, color:{argb:'FFC0392B'}}}
+            }]
+        });
         db.pageSetup = {orientation:'portrait', fitToPage:true, fitToWidth:1, fitToHeight:0};
 
+        /* ---------- download ---------- */
         const buf = await wb.xlsx.writeBuffer();
-        const fname = cfg.file + '-' + (isMonth ? m : period.from + '_to_' + period.to) + '.xlsx';
         const blob = new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+        const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = fname;
+        a.href = url;
+        a.download = cfg.file + '-' + (isMonth ? m : period.from + '_to_' + period.to) + '.xlsx';
+        document.body.appendChild(a);
         a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        a.remove();
+        setTimeout(()=>URL.revokeObjectURL(url), 1500);
         notify(cfg.doneMsg(nS, monthName));
-    } catch (err) {
-        console.error(err);
-        notify('Could not build the Excel dashboard: ' + err.message);
+    } catch(e) {
+        console.error(e);
+        notify('Could not build the dashboard file.');
     }
 }
-/* ---------- Excel import ---------- */
-async function importXls(file) {
+async function downloadMonthDash(kind) {
+    const p = await askPeriodFor({
+        title: 'Download ' + (kind === 'leaf' ? 'green leaf' : kind === 'fire' ? 'firewood' : 'workers') + ' dashboard (Excel)',
+        msg: kind === 'work'
+            ? 'Choose Monthly, or Weekly (Saturday → Friday) with any date in that week.'
+            : 'Choose the month to download.'
+    });
+    if (!p) return;
+    try { await loadLib('ExcelJS'); }
+    catch (e) { return notify('ExcelJS did not load. Check your internet connection.'); }
+    await buildMonthWorkbook(kind, p);
+}
+async function downloadLeafMonth() { return downloadMonthDash('leaf'); }
+async function downloadFireMonth() { return downloadMonthDash('fire'); }
+async function downloadWorkMonth() { return downloadMonthDash('work'); }
+/* Weekly (Sat→Fri) workers export — offered from the Workers tab */
+async function downloadWorkWeek() {
+    const p = await askPeriodFor({
+        weeklyOnly: true,
+        title: 'Download weekly workers dashboard (Excel)',
+        msg: 'Saturday → Friday. Workers with 0 hours that week are left out.'
+    });
+    if (!p) return;
+    try { await loadLib('ExcelJS'); }
+    catch (e) { return notify('ExcelJS did not load. Check your internet connection.'); }
+    await buildMonthWorkbook('work', p);
+}
+async function importXls(file, q) {
     if (!file) return;
     try { await loadLib('XLSX'); }
     catch (e) { return notify('Excel library did not load. Check your internet connection.'); }
-    if (!await askConfirm('Import this Excel file? This will REPLACE all current server data. Make a backup first if unsure.', 'Import', true)) return;
-    const reader = new FileReader();
-    reader.onload = async e => {
-        try {
-            const wb = XLSX.read(new Uint8Array(e.target.result), {type:'array', cellDates:true});
-            const nd = {};
-            for (const k in SH) {
-                const sn = SH[k];
-                const ws = wb.Sheets[sn];
-                nd[k] = [];
-                if (!ws) continue;
-                const arr = XLSX.utils.sheet_to_json(ws, {raw:false, defval:''});
-                arr.forEach(row => {
-                    const o = {};
-                    sec[k].F.forEach(([fld, lbl, ty]) => {
-                        let v = row[lbl];
-                        if (ty === 'date' && v instanceof Date) v = ymd(v);
-                        o[fld] = v ?? '';
+    try {
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, {type:'array'});
+        const next = JSON.parse(JSON.stringify(D));
+        const counts = [];
+        let badSheet = null;
+        for (const k in SH) {
+            const ws = wb.Sheets[SH[k]] || (k === 'notes' ? (wb.Sheets['History'] || wb.Sheets['Note']) : null);
+            if (!ws) continue;
+            const rows = XLSX.utils.sheet_to_json(ws, {defval:''});
+            if (!rows.length) { next[k] = []; counts.push([SH[k], 0]); continue; }
+            const headers = Object.keys(rows[0] || {});
+            const labels = sec[k].F.map(x => x[1]);
+            const matched = labels.filter(l => headers.includes(l)).length;
+            if (!matched) { badSheet = SH[k]; break; }
+            next[k] = rows
+                .filter(o => Object.keys(o).some(h => String(o[h] ?? '').trim() !== ''))
+                .map(o => {
+                    const x = {};
+                    sec[k].F.forEach(([fl, lb, ty]) => {
+                        let val = o[lb];
+                        if (ty === 'date' && typeof val === 'number') {
+                            val = new Date(Math.round((val - 25569) * 86400000)).toISOString().slice(0, 10);
+                        }
+                        if (k === 'notes' && fl === 'bd' && (val === undefined || val === '')) {
+                            val = o['Breakdown'];
+                        }
+                        x[fl] = String(val ?? '');
                     });
-                    nd[k].push(o);
+                    return x;
                 });
-            }
-            const ss = wb.Sheets['Settings'];
-            if (ss) {
-                XLSX.utils.sheet_to_json(ss, {defval:''}).forEach(r => {
-                    const key = r.key, v = r.value;
-                    if (['suppliers','rem','price','fsup','fprice','ftypes','workers','wsex','staffNames'].includes(key)) {
-                        try { nd[key] = JSON.parse(v); } catch(e) {}
-                    } else if (['oldStock','wasteBase','ebBase'].includes(key)) {
-                        nd[key] = n(v);
-                    } else if (key === 'selDate') {
-                        nd[key] = v || '';
-                    }
-                });
-            }
-            D = normaliseData(nd);
-            dbDirty = true;
-            const ok = await saveToServer();
-            if (ok) { go(cur); notify('Excel workbook imported successfully.'); }
-        } catch (err) {
-            console.error(err);
-            notify('Could not import the Excel file: ' + err.message);
+            counts.push([SH[k], next[k].length]);
         }
-    };
-    reader.readAsArrayBuffer(file);
+        if (badSheet) {
+            return notify('Import cancelled — the sheet "' + badSheet + '" does not match the expected columns.');
+        }
+        const totalRows = sum(counts, x => x[1]);
+        if (!totalRows) return notify('No data rows found in this workbook.');
+        const summary = counts.filter(x => x[1] > 0).map(([s, c]) => s + ': ' + c).join(' · ');
+        const ok = await askConfirm(
+            'Import ' + totalRows + ' row' + (totalRows === 1 ? '' : 's') + ' from this workbook?\n' +
+            summary + '\n\nThis replaces the current records on the server.',
+            'Import', false
+        );
+        if (!ok) return;
+        const prev = JSON.parse(JSON.stringify(D));
+        stashLocalBackup(prev, 'Data before Excel import');
+        const st = wb.Sheets.Settings;
+        if (st) {
+            XLSX.utils.sheet_to_json(st).forEach(o => {
+                try {
+                    if (o.key === 'suppliers') next.suppliers = JSON.parse(o.value);
+                    if (o.key === 'oldStock') next.oldStock = o.value;
+                    if (o.key === 'wasteBase') next.wasteBase = o.value;
+                    if (o.key === 'ebBase') next.ebBase = o.value;
+                    if (o.key === 'rem') next.rem = JSON.parse(o.value);
+                    if (o.key === 'price') next.price = JSON.parse(o.value);
+                    if (o.key === 'fsup') next.fsup = JSON.parse(o.value);
+                    if (o.key === 'fprice') next.fprice = JSON.parse(o.value);
+                    if (o.key === 'ftypes') next.ftypes = JSON.parse(o.value);
+                    if (o.key === 'workers') next.workers = JSON.parse(o.value);
+                    if (o.key === 'staffNames') next.staffNames = JSON.parse(o.value);
+                    if (o.key === 'wsex') next.wsex = JSON.parse(o.value);
+                    if (o.key === 'selDate' && o.value) next.selDate = o.value;
+                } catch (e) {}
+            });
+        }
+        if (!Array.isArray(next.staffNames)) next.staffNames = [];
+        (next.staff || []).forEach(s => {
+            if (s.name && !next.staffNames.includes(s.name)) next.staffNames.push(s.name);
+        });
+        D = normaliseData(next);
+        dbDirty = true;
+        const success = await saveToServer();
+        go(cur);
+        if (success && !q) {
+            notify('Excel imported — ' + totalRows + ' rows saved to the server. A pre-import backup was kept on Home.');
+        }
+    } catch (e) {
+        console.error(e);
+        notify('Could not read this Excel file.');
+    }
 }
-/* ---------- JSON backup ---------- */
-function downloadJSON(data, filename) {
-    const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+/* =========================================================
+   JSON BACKUP AND RESTORE
+   ========================================================= */
+function downloadJSON(obj, name) {
+    const blob = new Blob([JSON.stringify(obj, null, 2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = filename;
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
     a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 function downloadBackup() {
-    downloadJSON(D, 'TeaFactory-backup-' + T() + '.json');
-    notify('Backup downloaded.');
+    downloadJSON(D, 'TeaFactory-Backup.json');
 }
 function restoreBackup(file) {
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = async e => {
+    reader.onload = async () => {
         try {
-            const data = JSON.parse(e.target.result);
-            if (!await askConfirm('Restore this backup? This will REPLACE all current server data.', 'Restore', true)) return;
-            D = normaliseData(data);
+            const restored = JSON.parse(reader.result);
+            if (!restored || typeof restored !== 'object') {
+                throw new Error('Invalid backup');
+            }
+            if (!(await askConfirm('Restore this backup? It will replace the current server data.','Restore',false))) {
+                return;
+            }
+            stashLocalBackup(D, 'Data before backup restore');
+            D = normaliseData(restored);
             dbDirty = true;
-            const ok = await saveToServer();
-            if (ok) { go(cur); notify('Backup restored.'); }
-        } catch (err) {
-            console.error(err);
-            notify('Could not read the backup file: ' + err.message);
+            const success = await saveToServer();
+            if (success) {
+                go(cur);
+                notify('Backup restored and saved to the server.');
+            }
+        } catch(e) {
+            notify('Invalid backup file.');
         }
     };
     reader.readAsText(file);
 }
-/* ---------- toast & dialogs ---------- */
-let toastTimer = null;
-function notify(msg) {
-    const t = document.getElementById('toast');
-    if (!t) return;
-    t.textContent = msg;
-    t.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+/* =========================================================
+   REPORTS AND SUPPLIER FUNCTIONS
+   ========================================================= */
+const ebAmt = r =>
+    r.amt!==undefined&&r.amt!==''
+        ? n(r.amt)
+        : (n(r.close)-n(r.open))*n(r.rate);
+const fAmt = r =>
+    (n(r.loaded)-n(r.empty))*n(D.fprice[r.sup]||r.price);
+const fNet = r => n(r.loaded)-n(r.empty);
+let RR = {};
+const rg = k => RR[k] || [SD().slice(0,8)+'01',SD()];
+function rdate(k,i,v) {
+    RR[k]=rg(k).slice();
+    RR[k][i]=v;
+    go('Report');
 }
-function askConfirm(msg, okLabel, danger) {
-    return new Promise(resolve => {
-        const d = document.getElementById('dlg');
-        d.querySelector('h3').textContent = 'Please confirm';
-        d.querySelector('p').textContent = msg;
-        d.querySelector('input').style.display = 'none';
-        const okBtn = d.querySelector('.ok');
-        okBtn.textContent = okLabel || 'OK';
-        okBtn.className = danger ? 'ok del' : 'ok p';
-        let done = false;
-        const fin = v => { if (done) return; done = true; d.close(); resolve(v); };
-        d.querySelector('form').onsubmit = e => { e.preventDefault(); fin(true); };
-        d.querySelector('.cancel').onclick = () => fin(false);
-        d.oncancel = e => { e.preventDefault(); fin(false); };
-        d.showModal();
-    });
+function rbox(k,t,body) {
+    const [a,b]=rg(k);
+    return `<div class="card"><h3>${t}</h3>
+    <div style="display:flex;flex-wrap:nowrap;gap:8px">
+    <label style="flex:1;min-width:0">Start date<input type="date" style="min-width:0;width:100%" value="${esc(a)}" onchange="rdate('${k}',0,this.value)"></label>
+    <label style="flex:1;min-width:0">End date<input type="date" style="min-width:0;width:100%" value="${esc(b)}" onchange="rdate('${k}',1,this.value)"></label>
+    </div>
+    <div class="grid" style="margin-top:10px">${body(a,b)}</div></div>`;
 }
-function askText(title, defaultVal) {
-    return new Promise(resolve => {
-        const d = document.getElementById('dlg');
-        d.querySelector('h3').textContent = title;
-        d.querySelector('p').textContent = '';
-        const inp = d.querySelector('input');
-        inp.style.display = '';
-        inp.value = defaultVal || '';
-        d.querySelector('.ok').textContent = 'OK';
-        d.querySelector('.ok').className = 'ok p';
-        let done = false;
-        const fin = v => { if (done) return; done = true; d.close(); resolve(v); };
-        d.querySelector('form').onsubmit = e => { e.preventDefault(); fin(inp.value); };
-        d.querySelector('.cancel').onclick = () => fin(null);
-        d.oncancel = e => { e.preventDefault(); fin(null); };
-        d.showModal();
-        setTimeout(() => { inp.focus(); inp.select(); }, 30);
-    });
+async function lAdd(L,m) {
+    const x=await askText(m);
+    if (!x || !x.trim()) return;
+    const nn = x.trim();
+    if (D[L].some(y => normName(y) === normName(nn))) return notify('That name already exists.');
+    D[L].push(nn);
+    save();
+    go(cur);
+    if (L === 'workers') notify('Worker added as male (₹' + RATE_M + '/hr). Use the Male / Female switch in the Workers list to change it.');
 }
-
-/* ---- supplier / worker management + delete-mode switch ---- */
-function delModeSwitch(isFire) {
-    const mode = isFire ? (D.delModeFire === 'all' ? 'all' : 'name') : (D.delMode === 'all' ? 'all' : 'name');
-    const setFn = isFire ? 'setDelModeFire' : 'setDelMode';
-    return `<div class="seg by" data-m="${mode}" role="group" aria-label="Delete mode">
-      <button type="button" class="${mode==='name'?'on':''}" onclick="${setFn}('name')">Delete name</button>
-      <button type="button" class="${mode==='all'?'on':''}" onclick="${setFn}('all')">Delete all data</button>
-      <span class="sind"></span>
-    </div>`;
-}
-function setDelMode(mode) { D.delMode = mode === 'all' ? 'all' : 'name'; save(); go(cur); }
-function setDelModeFire(mode) { D.delModeFire = mode === 'all' ? 'all' : 'name'; save(); go(cur); }
-
-async function newSup() {
-    const name = await askText('New green leaf supplier name', 'Supplier ' + (D.suppliers.length+1));
-    if (!name || !name.trim()) return;
-    const nm = name.trim();
-    if (D.suppliers.includes(nm)) return notify('Supplier already exists.');
-    D.suppliers.push(nm);
-    D.price[nm] = 0;
-    save(); go(cur);
-    notify('Supplier "' + nm + '" added.');
-}
-async function lAdd(listKey, prompt) {
-    const name = await askText(prompt, '');
-    if (!name || !name.trim()) return;
-    const nm = name.trim();
-    if (D[listKey].includes(nm)) return notify('Already exists.');
-    D[listKey].push(nm);
-    if (listKey === 'fsup') D.fprice[nm] = 0;
-    save(); go(cur);
-    notify('Added "' + nm + '".');
-}
-function setPrice(s, v) { D.price = D.price || {}; D.price[s] = n(v); save(); go(cur); }
-function setFPrice(s, v) { D.fprice = D.fprice || {}; D.fprice[s] = n(v); save(); go(cur); }
-async function delSupplier(s) {
-    const mode = D.delMode === 'all' ? 'all' : 'name';
-    const msg = mode === 'all'
-        ? `Delete supplier "${s}" AND all their data?\n\nThis will permanently remove every green leaf entry, payment and price record for "${s}". This cannot be undone.`
-        : `Delete supplier name "${s}" only?\n\nTheir leaf entries and payments will be kept in the records. The name is removed from the supplier list and price table.`;
-    if (!await askConfirm(msg, mode === 'all' ? 'Delete everything' : 'Delete name', true)) return;
-    D.suppliers = D.suppliers.filter(x => x !== s);
-    delete D.price[s];
-    if (mode === 'all') {
-        D.leaf = D.leaf.filter(r => r.sup !== s);
-        D.sp   = D.sp.filter(r => r.sup !== s);
+async function lRen(L,i,recs,fld,pr) {
+    const o=D[L][i];
+    const x=await askText('Rename',o);
+    if(!x||!x.trim()||x.trim()===o)return;
+    const nn=x.trim();
+    if (D[L].some((y,idx) => idx !== i && normName(y) === normName(nn))) return notify('That name already exists.');
+    D[L][i]=nn;
+    recs.forEach(k=>D[k].forEach(r=>{
+        if(r[fld]===o)r[fld]=nn;
+    }));
+    if(pr&&D[pr][o]!==undefined) {
+        D[pr][nn]=D[pr][o];
+        delete D[pr][o];
     }
-    save(); go(cur);
-    notify(mode === 'all' ? `Supplier "${s}" and all their data deleted.` : `Supplier name "${s}" deleted. Their records are still in the app.`);
+    save();
+    go(cur);
 }
-async function delFsup(s) {
-    const mode = D.delModeFire === 'all' ? 'all' : 'name';
-    const msg = mode === 'all'
-        ? `Delete firewood supplier "${s}" AND all their data?\n\nThis will permanently remove every firewood entry and payment record for "${s}". This cannot be undone.`
-        : `Delete firewood supplier name "${s}" only?\n\nTheir firewood entries will be kept in the records. The name is removed from the firewood supplier list and price table.`;
-    if (!await askConfirm(msg, mode === 'all' ? 'Delete everything' : 'Delete name', true)) return;
-    D.fsup = D.fsup.filter(x => x !== s);
-    delete D.fprice[s];
-    if (mode === 'all') {
-        D.fire = D.fire.filter(r => r.sup !== s);
-        D.sp   = D.sp.filter(r => r.sup !== s);
-    }
-    save(); go(cur);
-    notify(mode === 'all' ? `Firewood supplier "${s}" and all their data deleted.` : `Firewood supplier name "${s}" deleted. Their records are still in the app.`);
+async function lDel(L,i,recs,fld,pr) {
+    const o=D[L][i];
+    const c=sum(recs,k=>D[k].filter(r=>r[fld]===o).length);
+    if(!await askConfirm('Delete "'+o+'"?'+(c?' '+c+' existing entries keep this name.':'')))return;
+    D[L].splice(i,1);
+    if(pr)delete D[pr][o];
+    save();
+    go(cur);
 }
-async function delFtype(t) {
-    if (!await askConfirm('Delete firewood type "' + t + '"? Existing records stay.', 'Delete', true)) return;
-    D.ftypes = D.ftypes.filter(x => x !== t);
-    save(); go(cur);
+function setFp(i,v) {
+    if (n(v) > MAXAMT) { notify('Maximum allowed per entry is ₹10,00,000'); v = MAXAMT; }
+    if (n(v) < 0) { notify('Values cannot be negative.'); v = 0; }
+    D.fprice[D.fsup[i]] = v;
+    save();
+    go(cur);
 }
-async function addWorker() {
-    const name = await askText('New worker name', 'Worker ' + (D.workers.length+1));
-    if (!name || !name.trim()) return;
-    const nm = name.trim();
-    if (D.workers.some(w => normName(w) === normName(nm))) return notify('Worker already exists.');
-    D.workers.push(nm);
-    save(); go(cur);
-    notify('Worker "' + nm + '" added.');
+function setStaffSalary(i,v) {
+    if (!D.staff[i]) return;
+    if (n(v) > MAXAMT) { notify('Maximum allowed per entry is ₹10,00,000'); v = MAXAMT; }
+    if (n(v) < 0) { notify('Values cannot be negative.'); v = 0; }
+    D.staff[i].salary = v;
+    save();
+    go(cur);
 }
-async function renameWorker(name) {
-    const nn = await askText('Rename worker', name);
-    if (!nn || !nn.trim() || nn.trim() === name) return;
-    const nm = nn.trim();
-    if (D.workers.some(w => normName(w) === normName(nm))) return notify('Worker with that name already exists.');
-    D.workers = D.workers.map(w => w === name ? nm : w);
-    ['work','pay'].forEach(k => {
-      (D[k]||[]).forEach(r => {
-        if (r.name && normName(r.name) === normName(name)) r.name = nm;
-      });
-    });
-    if (D.wsex && D.wsex[name]) { D.wsex[nm] = D.wsex[name]; delete D.wsex[name]; }
-    save(); go(cur);
-    notify('Renamed to "' + nm + '".');
+function setSetting(key, v, page) {
+    let x = n(v);
+    if (x < 0) { x = 0; notify('Values cannot be negative.'); }
+    D[key] = x;
+    save();
+    go(page);
 }
-async function delWorker(name) {
-    if (!await askConfirm('Delete worker "' + name + '"? Their hours and payments will stay.', 'Delete', true)) return;
-    D.workers = D.workers.filter(w => w !== name);
-    if (D.wsex) delete D.wsex[name];
-    save(); go(cur);
-}
-function setWorkerSex(name, sex) {
-    if (!D.wsex) D.wsex = {};
-    D.wsex[name] = sex === 'F' ? 'F' : 'M';
-    save(); go(cur);
-}
-async function addStaffEntry(e) {
-    e.preventDefault();
-    const name = document.getElementById('stf_name').value.trim();
-    const sal = n(document.getElementById('stf_sal').value);
-    if (!name) return notify('Enter the staff name.');
-    if (!(sal > 0)) return notify('Enter the monthly salary.');
-    const ex = D.staff.find(s => s.name === name);
-    if (ex) ex.salary = sal;
-    else { D.staff.push({name, salary:sal}); if (!D.staffNames.includes(name)) D.staffNames.push(name); }
-    save(); go(cur);
-    notify('Staff "' + name + '" saved.');
-}
-async function delStaff(name) {
-    if (!await askConfirm('Delete staff "' + name + '"?', 'Delete', true)) return;
-    D.staff = D.staff.filter(s => s.name !== name);
-    D.staffNames = D.staffNames.filter(x => x !== name);
-    save(); go(cur);
-}
-function setSetting(key, value, label) {
-    D[key] = n(value);
-    save(); go(cur);
-    notify(label + ' updated.');
-}
-
-/* ---- supplier / worker cards & tables ---- */
-function supCard() {
-    const rows = D.suppliers.map(s => {
-      const kg = sum(D.leaf.filter(r => r.sup === s), r => n(r.kg));
-      const amt = kg * n((D.price || {})[s]);
-      const paid = sum(D.sp.filter(r => r.sup === s), r => n(r.amt));
-      return { s, kg, amt, paid, bal: amt - paid };
-    }).filter(r => r.kg > 0 || r.paid > 0);
-    const totalBal = sum(rows, r => r.bal);
-    return `<div class="card">
-      <div class="chead"><h3>Supplier balances</h3>
-        <span class="mu">Total due <b class="money ${totalBal>0?'dr':'cr'}">₹${f(totalBal)}</b></span></div>
-      ${rows.length ? `<div class="tw"><table>
-        <tr><th>Supplier</th><th>Total kg</th><th>Amount ₹</th><th>Paid ₹</th><th>Balance ₹</th></tr>
-        ${rows.map(r => `<tr>
-          <td>${esc(r.s)}</td><td>${f(r.kg)}</td><td>${f(r.amt)}</td><td>${f(r.paid)}</td>
-          <td class="money ${r.bal>0?'dr':'cr'}">₹${f(r.bal)}</td>
-        </tr>`).join('')}
-      </table></div>` : '<p class="mu">No supplier activity yet.</p>'}
-    </div>`;
-}
-function supTable() {
-    const modeAll = D.delMode === 'all';
-    return `<div class="card">
-      <div class="chead">
-        <h3>Suppliers and prices</h3>
-        ${delModeSwitch(false)}
-      </div>
-      <p class="mu">${modeAll
-        ? 'Delete mode: <b style="color:#ffb8b0">Delete everything</b> — the supplier and all their green leaf entries and payments will be removed.'
-        : 'Delete mode: <b>Delete name only</b> — the supplier is removed from the list, but their leaf entries and payments stay in the records.'}</p>
-      <div class="tw"><table>
-        <tr><th>Supplier</th><th>Price ₹/kg</th><th>Total kg</th><th>Amount ₹</th><th></th></tr>
-        ${D.suppliers.map(s => {
-          const kg = sum(D.leaf.filter(r => r.sup === s), r => n(r.kg));
-          const price = n((D.price || {})[s]);
-          return `<tr>
-            <td>${esc(s)}</td>
-            <td><input type="number" step="any" value="${esc(price)}"
-                onchange="setPrice('${esc(s)}',this.value)" style="width:110px;min-width:0"></td>
-            <td>${f(kg)}</td><td>${f(kg * price)}</td>
-            <td><button type="button" class="del" onclick="delSupplier('${esc(s)}')">Delete</button></td>
-          </tr>`;
-        }).join('')}
-      </table></div>
-    </div>`;
-}
-function dailyTable() {
-    const dates = [...new Set(D.leaf.map(r => r.d))].filter(Boolean).sort().reverse();
-    return `<div class="card">
-      <h3>Daily leaf summary</h3>
-      <div class="tw"><table>
-        <tr><th>Date</th><th>Leaf (kg)</th><th>Amount ₹</th></tr>
-        ${dates.map(d => {
-          const rows = D.leaf.filter(r => r.d === d);
-          return `<tr><td>${esc(dm(d))}</td><td>${f(sum(rows, r => n(r.kg)))}</td>
-            <td>${f(sum(rows, r => n(r.kg) * n((D.price || {})[r.sup])))}</td></tr>`;
-        }).join('') || '<tr><td colspan="3" class="mu">No entries yet.</td></tr>'}
-      </table></div>
-    </div>`;
+function setPrice(i,v) {
+    if (n(v) > MAXAMT) { notify('Maximum allowed per entry is ₹10,00,000'); v = MAXAMT; }
+    if (n(v) < 0) { notify('Values cannot be negative.'); v = 0; }
+    D.price[D.suppliers[i]] = v;
+    save();
+    go(cur);
 }
 function fsupTable() {
-    const modeAll = D.delModeFire === 'all';
     return `<div class="card">
-      <div class="chead">
-        <h3>Firewood suppliers and prices</h3>
-        ${delModeSwitch(true)}
-      </div>
-      <p class="mu">${modeAll
-        ? 'Delete mode: <b style="color:#ffb8b0">Delete everything</b> — the supplier and all their firewood entries will be removed.'
-        : 'Delete mode: <b>Delete name only</b> — the supplier is removed from the list, but their firewood entries stay in the records.'}</p>
-      <div class="tw"><table>
-        <tr><th>Supplier</th><th>Price ₹/kg</th><th>Total net kg</th><th>Amount ₹</th><th></th></tr>
-        ${D.fsup.map(s => {
-          const kg = sum(D.fire.filter(r => r.sup === s), fNet);
-          const price = n((D.fprice || {})[s]);
-          return `<tr>
-            <td>${esc(s)}</td>
-            <td><input type="number" step="any" value="${esc(price)}"
-                onchange="setFPrice('${esc(s)}',this.value)" style="width:110px;min-width:0"></td>
-            <td>${f(kg)}</td><td>${f(kg * price)}</td>
-            <td><button type="button" class="del" onclick="delFsup('${esc(s)}')">Delete</button></td>
-          </tr>`;
-        }).join('')}
-      </table></div>
-    </div>`;
+    <button type="button" class="p" style="margin-bottom:10px" onclick="downloadFireMonth()">Download month dashboard (Excel)</button>
+    <h3>Firewood suppliers</h3><div class="tw"><table>
+    <tr><th>Supplier</th><th>Price/kg ₹</th><th>Net (kg)</th><th>Amount ₹</th><th>Actions</th></tr>
+    ${D.fsup.map((s,i)=>{
+        const F=D.fire.filter(r=>r.sup===s);
+        return `<tr><td>${esc(s)}</td>
+        <td><input type="number" step="any" style="min-width:80px;width:90px" value="${esc(D.fprice[s]??'')}" onchange="setFp(${i},this.value)"></td>
+        <td>${f(sum(F,fNet))}</td>
+        <td>${f(sum(F,fAmt))}</td>
+        <td><button class="p sm" onclick="lRen('fsup',${i},['fire'],'sup','fprice')">Rename</button>
+        <button class="del" onclick="lDel('fsup',${i},['fire'],'sup','fprice')">Delete</button></td></tr>`;
+    }).join('')}
+    </table></div></div>`;
 }
 function ftypeTable() {
-    return `<div class="card">
-      <h3>Firewood types</h3>
-      <div class="tw"><table>
-        <tr><th>Type</th><th>Total net kg</th><th>Amount ₹</th><th></th></tr>
-        ${D.ftypes.map(t => {
-          const kg = sum(D.fire.filter(r => r.type === t), fNet);
-          const amt = sum(D.fire.filter(r => r.type === t), fAmt);
-          return `<tr>
-            <td>${esc(t)}</td><td>${f(kg)}</td><td>${f(amt)}</td>
-            <td><button type="button" class="del" onclick="delFtype('${esc(t)}')">Delete</button></td>
-          </tr>`;
-        }).join('')}
-      </table></div>
-    </div>`;
+    return `<div class="card"><h3>Firewood types</h3><div class="tw"><table>
+    <tr><th>Type</th><th>Net (kg)</th><th>Amount ₹</th><th>Actions</th></tr>
+    ${D.ftypes.map((t,i)=>{
+        const F=D.fire.filter(r=>r.type===t);
+        return `<tr><td>${esc(t)}</td>
+        <td>${f(sum(F,fNet))}</td>
+        <td>${f(sum(F,fAmt))}</td>
+        <td><button class="p sm" onclick="lRen('ftypes',${i},['fire'],'type')">Rename</button>
+        <button class="del" onclick="lDel('ftypes',${i},['fire'],'type')">Delete</button></td></tr>`;
+    }).join('')}
+    </table></div></div>`;
 }
 function fdaily() {
-    const dates = [...new Set(D.fire.map(r => r.d))].filter(Boolean).sort().reverse();
-    return `<div class="card">
-      <h3>Daily firewood summary</h3>
-      <div class="tw"><table>
-        <tr><th>Date</th><th>Net kg</th><th>Amount ₹</th></tr>
-        ${dates.map(d => {
-          const rows = D.fire.filter(r => r.d === d);
-          return `<tr><td>${esc(dm(d))}</td><td>${f(sum(rows, fNet))}</td>
-            <td>${f(sum(rows, fAmt))}</td></tr>`;
-        }).join('') || '<tr><td colspan="3" class="mu">No entries yet.</td></tr>'}
-      </table></div>
-    </div>`;
+    const m={};
+    D.fire.forEach(r=>{m[r.d]=(m[r.d]||0)+fNet(r)});
+    const ds=Object.keys(m).sort().reverse();
+    return `<div class="card"><h3>Daily firewood net total (kg)</h3><div class="tw"><table>
+    <tr><th>Date</th><th>Net (kg)</th></tr>
+    ${ds.map(d=>`<tr><td>${esc(dm(d))}</td><td><b>${f(m[d])}</b></td></tr>`).join('')}
+    </table></div></div>`;
 }
 function workBlock() {
-    return block('work', `<button type="button" class="p" onclick="addWorker()">+ Worker</button>`)
-        + workerList();
-}
-function workerList() {
-    if (!D.workers.length) return `<div class="card"><h3>Workers</h3>
-        <p class="mu">No workers yet. Use + Worker above to add one.</p></div>`;
-    return `<div class="card">
-      <h3>Workers</h3>
-      <p class="mu">Male ₹55/hr (blue) · Female ₹50/hr (pink)</p>
-      <div class="tw"><table>
-        <tr><th>Worker</th><th>Gender</th><th></th><th></th></tr>
-        ${D.workers.map(w => {
-          const sex = isFem(w) ? 'F' : 'M';
-          return `<tr>
-            <td>${wName(w)}</td>
-            <td><div class="sx" data-s="${sex}" role="group" aria-label="Gender for ${esc(w)}">
-              <button type="button" class="${sex==='M'?'on':''}" onclick="setWorkerSex('${esc(w)}','M')">♂ Male</button>
-              <button type="button" class="${sex==='F'?'on':''}" onclick="setWorkerSex('${esc(w)}','F')">♀ Female</button>
-              <i></i>
-            </div></td>
-            <td><button type="button" class="gh sm" onclick="renameWorker('${esc(w)}')">Rename</button></td>
-            <td><button type="button" class="del" onclick="delWorker('${esc(w)}')">Delete</button></td>
-          </tr>`;
-        }).join('')}
-      </table></div>
+    const sd = SD();
+    const rows = D.work.filter(r => r.d === sd);
+    const th = sum(rows, hrs);
+    const ta = sum(rows, r => hrs(r) * wRate(r));
+    return `<div class="card"><h3>${sec.work.t} — ${esc(dm(sd))}</h3>
+    ${form(sec.work,`<button type="button" class="p" onclick="lAdd('workers','New worker name')">+ Worker</button>`)}
+    ${table(sec.work, rows)}
+    <p class="mu">Total for ${esc(dm(sd))}: <b>${f(th)} hrs</b> · <b>₹${f(ta)}</b></p>
     </div>`;
 }
 function staffBlock() {
-    return `<div class="card">
-      <h3>Staff monthly salary</h3>
-      <form onsubmit="addStaffEntry(event)">
-        <label>Staff name<input id="stf_name" type="text" placeholder="Staff name"></label>
-        <label>Monthly salary ₹<input id="stf_sal" type="number" step="any" placeholder="0"></label>
-        <button class="p">Add / Update</button>
-      </form>
-      <div class="tw"><table>
-        <tr><th>Staff</th><th>Monthly salary ₹</th><th></th></tr>
-        ${D.staff.map(s => `<tr>
-          <td>${esc(s.name)}</td><td class="money">₹${f(n(s.salary))}</td>
-          <td><button type="button" class="del" onclick="delStaff('${esc(s.name)}')">Delete</button></td>
-        </tr>`).join('') || '<tr><td colspan="3" class="mu">No staff yet.</td></tr>'}
-      </table></div>
+    const tot = sum(D.staff, r => n(r.salary));
+    const nameRows = D.staffNames.map((s,i)=>`<tr><td>${esc(s)}</td>
+        <td><button class="p sm" onclick="lRen('staffNames',${i},['staff'],'name')">Rename</button>
+        <button class="del" onclick="lDel('staffNames',${i},['staff'],'name')">Delete</button></td></tr>`).join('');
+    const salRows = D.staff.map((s,i)=>`<tr><td>${esc(s.name)}</td>
+        <td><input type="number" step="any" style="min-width:90px;width:130px" value="${esc(s.salary)}" onchange="setStaffSalary(${i},this.value)"></td>
+        <td><button class="del" onclick="del('staff',${i})">Delete</button></td></tr>`).join('');
+    return `<div class="card"><h3>Staff names</h3>
+    <div class="tw"><table>
+        <tr><th>Staff</th><th>Actions</th></tr>
+        ${nameRows}
+    </table></div>
+    ${D.staffNames.length ? '' : '<p class="mu">No staff yet. Click + Staff below to add a name.</p>'}
+    </div>
+    <div class="card"><h3>${sec.staff.t}</h3>
+    ${form(sec.staff,`<button type="button" class="p" onclick="lAdd('staffNames','New staff name')">+ Staff</button>`)}
+    ${D.staff.length
+        ? `<div class="tw"><table>
+            <tr><th>Staff</th><th>Monthly salary ₹</th><th></th></tr>
+            ${salRows}
+            <tr><th>Total</th><th>₹${f(tot)}</th><th></th></tr>
+           </table></div>`
+        : '<p class="mu">No salaries added yet.</p>'}
     </div>`;
+}
+let wkSel = null;
+function weekCard() {
+    const base = wkSel || SD();
+    const ws = wkStart(base);
+    const x = new Date(ws+'T00:00');
+    x.setDate(x.getDate()+6);
+    const we = ymd(x);
+    const tot = {}, amt = {};
+    D.work.forEach(r=>{
+        if (r.d >= ws && r.d <= we) {
+            tot[r.name] = (tot[r.name]||0) + hrs(r);
+            amt[r.name] = (amt[r.name]||0) + hrs(r) * wRate(r);
+        }
+    });
+    const names = Object.keys(tot).sort();
+    const allH = sum(names, nm=>tot[nm]);
+    const allA = sum(names, nm=>amt[nm]);
+    const rows = names.map(nm=>
+        `<tr><td>${wName(nm)}</td><td>${f(tot[nm])}</td><td>₹${f(amt[nm])}</td></tr>`
+    ).join('');
+    return `<div class="card"><h3>Weekly hours (Sat–Fri · <span class="wm">male ₹${RATE_M}</span> / <span class="wf">female ₹${RATE_F}</span> per hr)</h3>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:end">
+        <button type="button" class="gh sm" onclick="shiftWeek(-1)">◀ Previous</button>
+        <label>Pick any date in the week
+            <input type="date" value="${esc(base)}" onchange="setWeek(this.value)">
+        </label>
+        <button type="button" class="gh sm" onclick="shiftWeek(1)">Next ▶</button>
+        <button type="button" class="gh sm" onclick="setWeek('')">Home date week</button>
+    </div>
+    <p class="mu">Week: <b>${esc(dm(ws))}</b> to <b>${esc(dm(we))}</b></p>
+    ${names.length
+        ? `<div class="tw"><table>
+            <tr><th>Worker name</th><th>Total hours</th><th>Amount ₹</th></tr>
+            ${rows}
+            <tr><th>Total</th><th>${f(allH)}</th><th>₹${f(allA)}</th></tr>
+           </table></div>`
+        : '<p class="mu">No worker hours in this week.</p>'}
+    </div>`;
+}
+function setWeek(v) {
+    wkSel = v || null;
+    go('Workers');
+}
+function shiftWeek(k) {
+    const x = new Date((wkSel || SD())+'T00:00');
+    x.setDate(x.getDate()+7*k);
+    wkSel = ymd(x);
+    go('Workers');
+}
+function sexSwitch(i) {
+    const s = isFem(D.workers[i]) ? 'F' : 'M';
+    return `<div class="sx" data-s="${s}" role="group" aria-label="Gender">
+        <i></i>
+        <button type="button" class="${s==='M'?'on':''}" onclick="setSex(${i},'M',this)">♂ Male</button>
+        <button type="button" class="${s==='F'?'on':''}" onclick="setSex(${i},'F',this)">♀ Female</button>
+    </div>`;
+}
+function setSex(i, sx, btn) {
+    const w = D.workers[i];
+    if (!w || isFem(w) === (sx === 'F')) return;
+    D.wsex = D.wsex || {};
+    D.wsex[w] = sx;
+    save();
+    const sw = btn && btn.closest('.sx');
+    if (sw) {
+        sw.dataset.s = sx;
+        sw.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === btn));
+    }
+    notify(w + ' is now ' + (sx === 'F' ? 'female (₹' + RATE_F : 'male (₹' + RATE_M) + '/hr).');
+    setTimeout(() => { if (cur === 'Workers') go('Workers'); }, 400);
 }
 function wkTable() {
-    const w0 = wkStart(SD()), w6 = wkEnd(w0);
-    const rows = D.workers.map(name => {
-      const recs = D.work.filter(r => normName(r.name) === normName(name) && r.d >= w0 && r.d <= w6);
-      return { name, h:sum(recs, hrs), amt:sum(recs, r => hrs(r) * wRate(r)) };
-    }).filter(r => r.h > 0);
     return `<div class="card">
-      <h3>This week (${dm(w0)} – ${dm(w6)})</h3>
-      <div class="tw"><table>
-        <tr><th>Worker</th><th>Hours</th><th>Wages ₹</th><th>Paid ₹</th><th>Balance ₹</th></tr>
-        ${rows.map(r => {
-          const paid = sum(D.pay.filter(p => normName(p.name) === normName(r.name) && p.d >= w0 && p.d <= w6), p => n(p.amt));
-          return `<tr>
-            <td>${wName(r.name)}</td><td>${f(r.h)}</td><td>₹${f(r.amt)}</td>
-            <td>₹${f(paid)}</td>
-            <td class="money ${r.amt-paid>0?'dr':'cr'}">₹${f(r.amt-paid)}</td>
-          </tr>`;
-        }).join('') || '<tr><td colspan="5" class="mu">No worker hours this week.</td></tr>'}
-      </table></div>
-    </div>`;
+    <button type="button" class="p" style="margin-bottom:10px" onclick="downloadWorkMonth()">Download dashboard (Excel)</button>
+    <button type="button" class="p" style="margin-bottom:10px" onclick="downloadWorkWeek()">Download week dashboard (Sat–Fri)</button>
+    <h3>Workers</h3>
+    <p class="mu"><span class="wm">Male</span> ₹${RATE_M}/hr · <span class="wf">Female</span> ₹${RATE_F}/hr. Use the switch to set each worker.</p>
+    <div class="tw"><table>
+    <tr><th>Worker</th><th>Rate ₹/hr</th><th>Total hours</th><th>Wages ₹</th><th>Paid ₹</th><th>Actions</th></tr>
+    ${D.workers.map((w,i)=>`<tr><td>${wName(w)}</td>
+    <td><span class="${isFem(w)?'wf':'wm'}">₹${sexRate(w)}</span></td>
+    <td>${f(sum(D.work.filter(r=>r.name===w),hrs))}</td>
+    <td>${f(sum(D.work.filter(r=>r.name===w),r=>hrs(r)*wRate(r)))}</td>
+    <td>${f(sum(D.pay.filter(r=>r.name===w),r=>n(r.amt)))}</td>
+    <td><div class="acts">${sexSwitch(i)}
+    <button class="p sm" onclick="lRen('workers',${i},['work','pay'],'name','wsex')">Rename</button>
+    <button class="del" onclick="lDel('workers',${i},['work','pay'],'name')">Delete</button></div></td></tr>`).join('')}
+    </table></div>${D.workers.length?'':'<p class="mu">Add a worker with + Worker in the Worker hours form above.</p>'}</div>`;
 }
-function weekCard() {
-    const w0 = wkStart(SD()), w6 = wkEnd(w0);
-    const recs = D.work.filter(r => r.d >= w0 && r.d <= w6);
-    const wages = sum(recs, r => hrs(r) * wRate(r));
-    const paid = sum(D.pay.filter(p => p.d >= w0 && p.d <= w6), p => n(p.amt));
-    return `<div class="grid">
-      ${stat('Hours this week', f(sum(recs, hrs)))}
-      ${stat('Wages this week ₹', f(wages))}
-      ${stat('Paid this week ₹', f(paid))}
-      ${stat('Balance this week ₹', f(wages - paid))}
-    </div>`;
-}
-
-/* ---- report card builder + pie charts + data tools cards ---- */
-let repRange = null;
-function rbox(key, label, fn) {
-    if (!repRange) { const t = T(); repRange = [t.slice(0,7) + '-01', t]; }
-    const [a, b] = repRange;
-    const body = (a && b && a <= b) ? fn(a, b) : '<p class="mu">Choose both dates.</p>';
+function supTable() {
+    const sd = SD();
+    let dayTot = 0, allTot = 0;
+    const rows = D.suppliers.map((s,i)=>{
+        const dayKg = sum(D.leaf.filter(r=>r.sup===s && r.d===sd), r=>n(r.kg));
+        const allKg = sum(D.leaf.filter(r=>r.sup===s), r=>n(r.kg));
+        dayTot += dayKg;
+        allTot += allKg;
+        return `<tr><td>${esc(s)}</td>
+        <td><input type="number" step="any" style="min-width:80px;width:90px" value="${esc(D.price[s]??'')}" onchange="setPrice(${i},this.value)"></td>
+        <td><b>${f(dayKg)}</b></td>
+        <td>${f(allKg)}</td>
+        <td><button class="p sm" onclick="renSup(${i})">Rename</button>
+        <button class="del" onclick="delSup(${i})">Delete</button></td></tr>`;
+    }).join('');
     return `<div class="card">
-      <div class="chead"><h3>${esc(label)}</h3></div>
-      <div class="daterow">
-        <label>From<input type="date" value="${esc(a)}" onchange="setRepRange(0,this.value)"></label>
-        <label>To<input type="date" value="${esc(b)}" onchange="setRepRange(1,this.value)"></label>
-      </div>
-      <div class="grid" style="margin-top:12px">${body}</div>
+    <button type="button" class="p" style="margin-bottom:10px" onclick="downloadLeafMonth()">Download month dashboard (Excel)</button>
+    <div class="chead">
+        <h3>Suppliers — ${esc(dm(sd))}</h3>
+        <label style="flex-direction:row;align-items:center;gap:8px">Selected date
+            <input type="date" class="date-edit" value="${esc(sd)}" onchange="D.selDate=this.value;save();go('Green leaf')">
+        </label>
+    </div>
+    <div class="tw"><table>
+    <tr><th>Supplier</th><th>Price/kg ₹</th><th>Selected date (${esc(dm(sd))}) kg</th><th>Total (kg)</th><th>Actions</th></tr>
+    ${rows}
+    <tr><th>Total</th><th></th><th>${f(dayTot)}</th><th>${f(allTot)}</th><th></th></tr>
+    </table></div></div>`;
+}
+function dailyTable() {
+    const m={};
+    D.leaf.forEach(r=>{m[r.d]=(m[r.d]||0)+n(r.kg)});
+    const ds=Object.keys(m).sort().reverse();
+    return `<div class="card"><h3>Daily green leaf total (kg)</h3><div class="tw"><table>
+    <tr><th>Date</th><th>Total (kg)</th></tr>
+    ${ds.map(d=>`<tr><td>${esc(dm(d))}</td><td><b>${f(m[d])}</b></td></tr>`).join('')}
+    </table></div></div>`;
+}
+function inPeriod(d,mode){
+    if(!d)return false;
+    mode=mode||chartMode;
+    const sd=SD();
+    if(mode==='daily')return d===sd;
+    if(mode==='weekly'){
+        const x=new Date(sd+'T00:00');
+        x.setDate(x.getDate()-6);
+        return d>=ymd(x)&&d<=sd;
+    }
+    if(mode==='monthly')return d.slice(0,7)===sd.slice(0,7);
+    return d.slice(0,4)===sd.slice(0,4);
+}
+function periodLabel(mode){
+    mode=mode||chartMode;
+    const sd=SD();
+    if(mode==='daily')return dm(sd);
+    if(mode==='weekly')return 'last 7 days to '+dm(sd);
+    if(mode==='monthly')return sd.slice(5,7)+'/'+sd.slice(0,4);
+    return sd.slice(0,4);
+}
+function supMonth() {
+    return D.suppliers.map((s,i)=>{
+        const kg=sum(D.leaf.filter(r=>r.sup===s&&inPeriod(r.d)),r=>n(r.kg));
+        const amt=kg*n(D.price[s]);
+        return {s,kg,amt,c:COL[i%COL.length]};
+    });
+}
+function pie(items,emptyMsg) {
+    const tot=sum(items,x=>x.v);
+    if(!tot)return '<p class="mu">'+(emptyMsg||'No data in this period.')+'</p>';
+    window._pie={items,tot};
+    const R=90,r=56,m=(R+r)/2,w=R-r;
+    const P=(rad,t)=>[100+rad*Math.sin(t),100-rad*Math.cos(t)];
+    let a=0,out='';
+    items.forEach((x,i)=>{
+        if(!x.v)return;
+        const fr=x.v/tot;
+        if(fr>0.9999) {
+            out+=`<circle class="ps" data-i="${i}" cx="100" cy="100" r="${m}" fill="none" stroke="${x.c}" stroke-opacity=".82" stroke-width="${w}"/>`;
+            return;
+        }
+        const a2=a+fr*2*Math.PI;
+        const [x1,y1]=P(R,a),[x2,y2]=P(R,a2),[x3,y3]=P(r,a2),[x4,y4]=P(r,a);
+        const big=fr>.5?1:0;
+        out+=`<path class="ps" data-i="${i}" style="animation-delay:${i*90}ms" d="M${x1} ${y1}A${R} ${R} 0 ${big} 1 ${x2} ${y2}L${x3} ${y3}A${r} ${r} 0 ${big} 0 ${x4} ${y4}Z" fill="${x.c}" fill-opacity=".82" stroke="rgba(255,255,255,.55)" stroke-width="1.6" stroke-linejoin="round"/>`;
+        a=a2;
+    });
+    const ring=`M100 ${100-R}A${R} ${R} 0 1 1 100 ${100+R}A${R} ${R} 0 1 1 100 ${100-R}ZM100 ${100-r}A${r} ${r} 0 1 0 100 ${100+r}A${r} ${r} 0 1 0 100 ${100-r}Z`;
+    return `<div class="pie" onmouseleave="pieReset()">
+    <svg viewBox="0 0 200 200" width="230" height="230" onmouseover="pieOver(event)" onclick="pieOver(event)">
+    <defs>
+    <radialGradient id="pg1" cx=".28" cy=".18" r=".85"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset=".45" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></radialGradient>
+    <radialGradient id="pg2" cx=".35" cy=".25" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset="1" stop-color="#fff" stop-opacity=".04"/></radialGradient>
+    <filter id="pb" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter>
+    </defs>
+    <circle cx="100" cy="100" r="${R+2}" fill="rgba(255,255,255,.06)"/>
+    <g>${out}</g>
+    <path d="${ring}" fill="url(#pg1)" fill-rule="evenodd" pointer-events="none"/>
+    <circle cx="100" cy="100" r="${R}" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="1.2" pointer-events="none"/>
+    <circle cx="100" cy="100" r="${r}" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.2" pointer-events="none"/>
+    <path d="M${P(R-4,-2.5)[0]} ${P(R-4,-2.5)[1]}A${R-4} ${R-4} 0 0 1 ${P(R-4,-1.1)[0]} ${P(R-4,-1.1)[1]}" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="3" stroke-linecap="round" filter="url(#pb)" pointer-events="none"/>
+    <circle cx="100" cy="100" r="${r-5}" fill="url(#pg2)" stroke="rgba(255,255,255,.3)" stroke-width="1" pointer-events="none"/>
+    <text id="pc1" x="100" y="99" text-anchor="middle" font-size="22" font-weight="700" fill="#e6eee4" pointer-events="none"></text>
+    <text id="pc2" x="100" y="117" text-anchor="middle" font-size="9.5" fill="#9fb3a3" pointer-events="none"></text>
+    </svg></div>`;
+}
+function pieReset(){
+    const p=window._pie,a=document.getElementById('pc1'),b=document.getElementById('pc2');
+    if(!p||!a)return;
+    a.textContent=f(p.tot);
+    b.textContent='kg total';
+    document.querySelectorAll('.ps').forEach(e=>e.classList.remove('hot'));
+}
+function pieOver(e){
+    const el=e.target.closest&&e.target.closest('.ps');
+    if(!el||!window._pie)return;
+    const x=window._pie.items[+el.dataset.i];
+    document.getElementById('pc1').textContent=f(x.v);
+    document.getElementById('pc2').textContent=x.n+' · '+f(x.v/window._pie.tot*100,1)+'%';
+    document.querySelectorAll('.ps').forEach(p=>p.classList.toggle('hot',p===el));
+}
+const MODES = [
+    ['daily','Daily'],
+    ['weekly','Weekly'],
+    ['monthly','Monthly'],
+    ['yearly','Yearly']
+];
+function supBody() {
+    const R = supMonth();
+    const S = k => sum(R,x=>x[k]);
+    const tk = S('kg');
+    return `<div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center">
+    <div>${pie(R.map(x=>({v:Math.max(0,x.kg),c:x.c,n:x.s})),'No green leaf in this period.')}</div>
+    <div class="tw" style="flex:1;min-width:260px">
+    <table>
+    <tr><th>Supplier</th><th>kg</th><th>%</th><th>Amount ₹</th></tr>
+    ${R.map(x=>`<tr>
+    <td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${x.c};margin-right:6px"></span>${esc(x.s)}</td>
+    <td>${f(x.kg)}</td><td>${tk?f(x.kg/tk*100,1):0}%</td>
+    <td>${f(x.amt)}</td>
+    </tr>`).join('')}
+    <tr><th>Total</th><th>${f(tk)}</th><th></th><th>${f(S('amt'))}</th></tr>
+    </table></div></div>`;
+}
+function supCard() {
+    const seg = MODES.map(([m,lbl])=>`<button type="button" data-m="${m}" class="${m===chartMode?'on':''}" onclick="setChart('${m}')">${lbl}</button>`).join('');
+    return `<div class="card" id="supCard">
+    <div class="chead"><h3>Green leaf supply — <span id="supTitle">${esc(periodLabel())}</span></h3>
+    <div class="seg period" data-m="${chartMode}"><i class="sind"></i>${seg}</div></div>
+    <div id="supBody">${supBody()}</div>
     </div>`;
 }
-function setRepRange(i, v) {
-    if (!repRange) { const t = T(); repRange = [t.slice(0,7) + '-01', t]; }
-    repRange[i] = v;
-    go(cur);
+/* ---------- firewood pie: Daily/Weekly/Monthly/Yearly  x  By supplier / By type ---------- */
+let fwMode = 'daily', fwBy = 'sup';
+function fwItems() {
+    const list = fwBy === 'sup' ? D.fsup : D.ftypes;
+    const fld = fwBy === 'sup' ? 'sup' : 'type';
+    return list.map((s,i) => {
+        const F = D.fire.filter(r => r[fld] === s && inPeriod(r.d, fwMode));
+        return {s, kg:sum(F,fNet), amt:sum(F,fAmt), c:COL[i%COL.length]};
+    });
 }
-/* data tools moved to Report tab */
+function fwBody() {
+    const R = fwItems();
+    const S = k => sum(R,x=>x[k]);
+    const tk = S('kg');
+    return `<div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center">
+    <div>${pie(R.map(x=>({v:Math.max(0,x.kg),c:x.c,n:x.s})),'No firewood in this period.')}</div>
+    <div class="tw" style="flex:1;min-width:260px">
+    <table>
+    <tr><th>${fwBy==='sup'?'Supplier':'Type'}</th><th>kg</th><th>%</th><th>Amount ₹</th></tr>
+    ${R.map(x=>`<tr>
+    <td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${x.c};margin-right:6px"></span>${esc(x.s)}</td>
+    <td>${f(x.kg)}</td><td>${tk?f(x.kg/tk*100,1):0}%</td>
+    <td>${f(x.amt)}</td>
+    </tr>`).join('')}
+    <tr><th>Total</th><th>${f(tk)}</th><th></th><th>${f(S('amt'))}</th></tr>
+    </table></div></div>`;
+}
+function fwCard() {
+    const seg = MODES.map(([m,lbl])=>`<button type="button" data-m="${m}" class="${m===fwMode?'on':''}" onclick="setFw('${m}')">${lbl}</button>`).join('');
+    const by = [['sup','Supplier'],['type','Type']].map(([m,lbl])=>`<button type="button" data-m="${m}" class="${m===fwBy?'on':''}" onclick="setFwBy('${m}')">${lbl}</button>`).join('');
+    return `<div class="card" id="fwCard">
+    <div class="chead"><h3>Firewood supply — <span id="fwTitle">${esc(periodLabel(fwMode))}</span></h3>
+    <div class="segs">
+        <div class="seg by" data-m="${fwBy}"><i class="sind"></i>${by}</div>
+        <div class="seg period" data-m="${fwMode}"><i class="sind"></i>${seg}</div>
+    </div></div>
+    <div id="fwBody">${fwBody()}</div>
+    </div>`;
+}
+function swapFw() {
+    const body = document.getElementById('fwBody');
+    if (!body) return;
+    body.classList.remove('swap');
+    body.innerHTML = fwBody();
+    void body.offsetWidth;
+    body.classList.add('swap');
+    pieReset();
+}
+function fwSwitch(cls, m) {
+    const c = document.getElementById('fwCard');
+    const seg = c.querySelector('.seg.' + cls);
+    seg.dataset.m = m;
+    morph(seg);
+    seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+}
+function setFw(m) {
+    fwMode = m;
+    fwSwitch('period', m);
+    document.getElementById('fwTitle').textContent = periodLabel(fwMode);
+    swapFw();
+}
+function setFwBy(m) {
+    fwBy = m;
+    fwSwitch('by', m);
+    swapFw();
+}
+/* ---------- Reports tab: Excel + JSON tools ---------- */
 function dataToolsCards() {
     return `<div class="card">
         <h3>Excel file</h3>
-        <p class="mu">Download a full copy of your factory accounts as a formatted Excel workbook, or load a saved workbook back into the app. Importing replaces the current server data.</p>
-        <div class="chips">
-          <button class="p" onclick="downloadExcel()">Download Excel</button>
-          <label class="gh" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer">
-            Load from Excel
-            <input type="file" accept=".xlsx" onchange="importXls(this.files[0])" style="display:none">
-          </label>
-        </div>
-      </div>
-      <div class="card">
+        <p class="mu">Download a formatted copy of your factory accounts, or load an Excel workbook made by this app. Loading replaces the current records on the server.</p>
+        <p>
+            <button class="p" onclick="downloadExcel()">Download Excel</button>
+            <label style="display:inline-flex">Load from Excel
+                <input type="file" accept=".xlsx" onchange="importXls(this.files[0])">
+            </label>
+        </p>
+    </div>
+    <div class="card">
         <h3>JSON backup</h3>
-        <p class="mu">Download a complete backup of all account data, or restore a previous backup file.</p>
-        <div class="chips">
-          <button class="p" onclick="downloadBackup()">Download backup</button>
-          <label class="gh" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer">
-            Restore backup
-            <input type="file" accept=".json" onchange="restoreBackup(this.files[0])" style="display:none">
-          </label>
-        </div>
-      </div>`;
-}
-/* ---- leaf supplier pie ---- */
-let pieMode = 'monthly';
-function inPeriod(r) {
-  if (!r || !r.d) return false;
-  const sd = SD();
-  if (pieMode === 'daily')   return r.d === sd;
-  if (pieMode === 'weekly')  return r.d >= wkStart(sd) && r.d <= wkEnd(wkStart(sd));
-  if (pieMode === 'monthly') return String(r.d).slice(0,7) === sd.slice(0,7);
-  if (pieMode === 'yearly')  return String(r.d).slice(0,4) === sd.slice(0,4);
-  return true;
-}
-function periodLabel() {
-    const sd = SD();
-    if (pieMode === 'daily')   return 'Selected day (' + dm(sd) + ')';
-    if (pieMode === 'weekly')  return 'This week (' + dm(wkStart(sd)) + ' – ' + dm(wkEnd(wkStart(sd))) + ')';
-    if (pieMode === 'monthly') return 'This month (' + sd.slice(0,7) + ')';
-    if (pieMode === 'yearly')  return 'This year (' + sd.slice(0,4) + ')';
-    return '';
-}
-function setPieMode(m) { pieMode = m; go(cur); }
-function pieSvg(rows, total, id) {
-    const size = 200, r = 80, cx = 100, cy = 100, sw = 28;
-    let acc = 0;
-    const arcs = rows.map((row, i) => {
-        const frac = total ? row[1]/total : 0;
-        const a0 = acc * Math.PI * 2 - Math.PI/2;
-        acc += frac;
-        const a1 = acc * Math.PI * 2 - Math.PI/2;
-        const large = frac > 0.5 ? 1 : 0;
-        const x0 = cx + r*Math.cos(a0), y0 = cy + r*Math.sin(a0);
-        const x1 = cx + r*Math.cos(a1), y1 = cy + r*Math.sin(a1);
-        const d = frac >= 0.999
-          ? `M ${cx} ${cy-r} A ${r} ${r} 0 1 1 ${cx-0.01} ${cy-r} Z`
-          : `M ${x0} ${y0} A ${r} ${r} 0 ${large} 1 ${x1} ${y1}`;
-        const col = COL[i % COL.length];
-        return `<path class="ps" d="${d}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linecap="butt"
-                style="animation-delay:${i*60}ms"><title>${esc(row[0])}: ${f(row[1])} kg (${(frac*100).toFixed(1)}%)</title></path>`;
-    }).join('');
-    return `<div class="pie"><svg viewBox="0 0 200 200" width="200" height="200" id="${id}">
-      <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="${sw}"/>
-      ${arcs}
-      <text x="${cx}" y="${cy-4}" text-anchor="middle" fill="#fff" font-size="22" font-weight="700" font-family="var(--font-num)">${f(total)}</text>
-      <text x="${cx}" y="${cy+16}" text-anchor="middle" fill="var(--mu)" font-size="11">kg total</text>
-    </svg></div>`;
-}
-function pieLegend(rows, total) {
-    if (!rows.length) return '<p class="mu">No data for this period.</p>';
-    const items = rows.map((row, i) => {
-        const pct = total ? (row[1]/total*100).toFixed(1) : '0.0';
-        return `<div class="pleg-item">
-          <span class="pleg-dot" style="background:${COL[i%COL.length]}"></span>
-          <span class="pleg-label">${esc(row[0])}</span>
-          <span class="pleg-val">${f(row[1])} kg · ${pct}%</span>
-        </div>`;
-    }).join('');
-    return `<div class="plegend">${items}
-      <div class="pleg-total">
-        <span></span><span class="pleg-label">TOTAL</span><span class="pleg-val">${f(total)} kg</span>
-      </div>
+        <p class="mu">Download a backup of all the current account data.</p>
+        <button class="p" onclick="downloadBackup()">Download backup</button>
+        <label style="display:inline-flex">Restore backup
+            <input type="file" accept=".json" onchange="restoreBackup(this.files[0])">
+        </label>
     </div>`;
 }
-function pieCard() {
-    const recs = D.leaf.filter(inPeriod);
-    const map = new Map();
-    recs.forEach(r => {
-        const k = String(r.sup || '(blank)').trim() || '(blank)';
-        map.set(k, (map.get(k) || 0) + n(r.kg));
+async function renSup(i) {
+    const o=D.suppliers[i];
+    const s=await askText('Rename supplier',o);
+    if(!s||!s.trim()||s.trim()===o)return;
+    const nn=s.trim();
+    if (D.suppliers.some((y,idx) => idx !== i && normName(y) === normName(nn))) return notify('That supplier already exists');
+    D.suppliers[i]=nn;
+    D.leaf.forEach(r=>{if(r.sup===o)r.sup=nn});
+    D.sp.forEach(r=>{if(r.sup===o)r.sup=nn});
+    if(D.price[o]!==undefined) {
+        D.price[nn]=D.price[o];
+        delete D.price[o];
+    }
+    save();
+    go(cur);
+}
+async function delSup(i) {
+    const o=D.suppliers[i];
+    const c=D.leaf.filter(r=>r.sup===o).length;
+    if(!await askConfirm('Delete supplier "'+o+'"?'+(c?'\n'+c+' existing leaf entries keep this name and stay in the records.':'')))return;
+    D.suppliers.splice(i,1);
+    delete D.price[o];
+    save();
+    go(cur);
+}
+async function newSup() {
+    const s=await askText('New supplier name');
+    if (!s || !s.trim()) return;
+    const nn = s.trim();
+    if (D.suppliers.some(y => normName(y) === normName(nn))) return notify('That supplier already exists.');
+    D.suppliers.push(nn);
+    save();
+    go(cur);
+}
+function lAddWorker() {
+    lAdd('workers','New worker name');
+}
+/* =========================================================
+   TOAST, MODAL AND CHART
+   ========================================================= */
+let toastT;
+function notify(msg){
+    const t=document.getElementById('toast');
+    t.textContent=msg;
+    t.classList.add('show');
+    clearTimeout(toastT);
+    toastT=setTimeout(()=>t.classList.remove('show'),Math.min(7000,2200+String(msg).length*30));
+}
+function modal(o){
+    return new Promise(res=>{
+        const d=document.getElementById('dlg');
+        d.querySelector('h3').textContent=o.title;
+        const p=d.querySelector('p');
+        p.textContent=o.msg||'';
+        p.style.display=o.msg?'':'none';
+        const i=d.querySelector('input');
+        i.style.display=o.input?'':'none';
+        i.value=o.val||'';
+        const ok=d.querySelector('.ok');
+        ok.textContent=o.ok||'OK';
+        ok.className='ok '+(o.danger?'del':'p');
+        let done=false;
+        const fin=v=>{if(done)return;done=true;d.close();res(v)};
+        d.querySelector('form').onsubmit=e=>{e.preventDefault();fin(o.input?i.value:true)};
+        d.querySelector('.cancel').onclick=()=>fin(o.input?null:false);
+        d.oncancel=e=>{e.preventDefault();fin(o.input?null:false)};
+        d.showModal();
+        if(o.input){i.focus();i.select();}
     });
-    const rows = [...map.entries()].filter(r => r[1] > 0).sort((a,b) => b[1]-a[1]);
-    const total = sum(rows, r => r[1]);
-    return `<div class="card">
-      <div class="chead">
-        <h3>Green leaf · ${esc(periodLabel())}</h3>
-        <div class="seg" data-m="${pieMode}" role="group" aria-label="Pie period">
-          <button type="button" class="${pieMode==='daily'?'on':''}" onclick="setPieMode('daily')">Daily</button>
-          <button type="button" class="${pieMode==='weekly'?'on':''}" onclick="setPieMode('weekly')">Weekly</button>
-          <button type="button" class="${pieMode==='monthly'?'on':''}" onclick="setPieMode('monthly')">Monthly</button>
-          <button type="button" class="${pieMode==='yearly'?'on':''}" onclick="setPieMode('yearly')">Yearly</button>
-          <span class="sind"></span>
-        </div>
-      </div>
-      <div id="supBody" style="display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start">
-        ${pieSvg(rows, total, 'pc1')}
-        <div style="flex:1;min-width:200px">${pieLegend(rows, total)}</div>
-      </div>
-    </div>`;
 }
-/* ---- firewood pie with supplier / type switch ---- */
-let fwPieMode = 'sup';
-function fwPieData(mode) {
-  const key = mode === 'type' ? 'type' : 'sup';
-  const map = new Map();
-  D.fire.forEach(r => {
-    const k = String(r[key] || '(blank)').trim() || '(blank)';
-    map.set(k, (map.get(k) || 0) + fNet(r));
-  });
-  return [...map.entries()].filter(r => r[1] > 0).sort((a,b) => b[1]-a[1]);
+const askText=(title,val='')=>modal({title,val,input:true,ok:'Save'});
+const askConfirm=(msg,ok='Delete',danger=true)=>modal({title:'Please confirm',msg,ok,danger});
+let chartMode='daily';
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DAY=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const ymd=x=>[x.getFullYear(),String(x.getMonth()+1).padStart(2,'0'),String(x.getDate()).padStart(2,'0')].join('-');
+function swapBody(){
+    const body=document.getElementById('supBody');
+    body.classList.remove('swap');
+    body.innerHTML=supBody();
+    void body.offsetWidth;
+    body.classList.add('swap');
+    pieReset();
 }
-function setFwPie(m) { fwPieMode = m === 'type' ? 'type' : 'sup'; go(cur); }
-function fwCard() {
-    const rows = fwPieData(fwPieMode);
-    const total = sum(rows, r => r[1]);
-    return `<div class="card">
-      <div class="chead">
-        <h3>Firewood breakdown</h3>
-        <div class="seg by" data-m="${fwPieMode}" role="group" aria-label="Firewood breakdown basis">
-          <button type="button" class="${fwPieMode==='sup'?'on':''}" onclick="setFwPie('sup')">By supplier</button>
-          <button type="button" class="${fwPieMode==='type'?'on':''}" onclick="setFwPie('type')">By type</button>
-          <span class="sind"></span>
-        </div>
-      </div>
-      <div id="fwBody" style="display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start">
-        ${pieSvg(rows, total, 'pcFire')}
-        <div style="flex:1;min-width:200px">${pieLegend(rows, total)}</div>
-      </div>
-    </div>`;
+function morph(seg){
+    seg.classList.remove('morph');
+    void seg.offsetWidth;
+    seg.classList.add('morph');
+    setTimeout(()=>seg.classList.remove('morph'),340);
 }
-/* ---- navigation ---- */
-let cur = 'Home';
-let navInit = false;
-const NAV_ITEMS = [
-  ['Home', '🏠', 'Home'],
-  ['Green leaf', '🍃', 'Leaf'],
-  ['Firewood', '🪵', 'Firewood'],
-  ['Workers', '👷', 'Workers'],
-  ['Bags', '🛍️', 'Bags'],
-  ['Tea stock', '🍵', 'Stock'],
-  ['Tea waste', '♻️', 'Waste'],
-  ['EB', '⚡', 'EB'],
-  ['Service', '🔧', 'Service'],
-  ['M/C Tool', '🛠️', 'Tools'],
-  ['History', '📖', 'History'],
-  ['Accounts', '💰', 'Accounts'],
-  ['Report', '📊', 'Report']
-];
-const PAGE_META = {
-  'Home': { icon:'🏠', title:'Dashboard', sub:'Today at a glance' },
-  'Green leaf': { icon:'🍃', title:'Green leaf', sub:'Suppliers and daily leaf' },
-  'Firewood': { icon:'🪵', title:'Firewood', sub:'Suppliers, types and daily stock' },
-  'Workers': { icon:'👷', title:'Workers', sub:'Hours, wages and payments' },
-  'Bags': { icon:'🛍️', title:'Bags', sub:'Stock movements' },
-  'Tea stock': { icon:'🍵', title:'Tea stock', sub:'Old stock, dispatch and balance' },
-  'Tea waste': { icon:'♻️', title:'Tea waste', sub:'Monthly opening and generation' },
-  'EB': { icon:'⚡', title:'EB readings', sub:'Units used and bill' },
-  'Service': { icon:'🔧', title:'Machine service', sub:'Service and repair costs' },
-  'M/C Tool': { icon:'🛠️', title:'M/C Tool', sub:'Tools and equipment' },
-  'History': { icon:'📖', title:'History', sub:'Daily log of factory activity' },
-  'Accounts': { icon:'💰', title:'Accounts', sub:'Credit, debit and statement' },
-  'Report': { icon:'📊', title:'Report', sub:'Summary, charts and exports' }
-};
-function buildNav(active) {
-    const nav = document.getElementById('nav');
-    nav.innerHTML = `<span class="ind"></span>` + NAV_ITEMS.map(([key, icon, label]) =>
-      `<button type="button" class="${key===active?'on':''}" data-key="${key}" onclick="go('${key}')">
-        <i>${icon}</i>${label}
-      </button>`
+function setChart(m){
+    chartMode=m;
+    const c=document.getElementById('supCard');
+    const seg=c.querySelector('.seg.period');
+    seg.dataset.m=m;
+    morph(seg);
+    seg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
+    document.getElementById('supTitle').textContent=periodLabel();
+    swapBody();
+}
+let cur='Home';
+const TINT={Home:'#6fe08a','Green leaf':'#6fe08a',Firewood:'#f0a83a',Workers:'#5fb4f0',Bags:'#c58cf0','Tea stock':'#e8c070','Tea waste':'#a9c47a',EB:'#f5d84a',Service:'#f08a6a','M/C Tool':'#9fc0dc',History:'#f0a0c0',Accounts:'#7be0a8',Report:'#5fe0d0'};
+const ICON={Home:'🏠','Green leaf':'🍃',Firewood:'🔥',Workers:'👷',Bags:'🛍️','Tea stock':'🍵','Tea waste':'♻️',EB:'⚡',Service:'🔧','M/C Tool':'🛠️',History:'📜',Accounts:'💰',Report:'📊'};
+function addRem(e) {
+    e.preventDefault();
+    D.rem.push(rm.value);
+    save();
+    go('Home');
+}
+function pageHead(p){
+    const title=p;
+    let sub='';
+    try{sub=new Date(SD()+'T00:00').toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});}catch(e){}
+    return `<div class="ptitle"><div class="pi">${ICON[p]||'•'}</div><div><h2>${title}</h2><p>${sub?'Working date · '+sub:''}</p></div></div>`;
+}
+function countUp(){
+    if(prefersReducedMotion())return;
+    document.querySelectorAll('#app .stat b').forEach((el,idx)=>{
+        const t=el.textContent.trim();
+        if(!/^-?[\d,]+(\.\d+)?$/.test(t))return;
+        const v=parseFloat(t.replace(/,/g,''));
+        if(!v)return;
+        const dec=(t.split('.')[1]||'').length;
+        const delay=idx*45;
+        const dur=700;
+        const t0=performance.now()+delay;
+        const step=now=>{
+            if(now<t0){requestAnimationFrame(step);return;}
+            const k=Math.min((now-t0)/dur,1);
+            const e=k===1?1:1-Math.pow(2,-10*k);
+            if(k<1){
+                el.textContent=(v*e).toLocaleString('en-IN',{minimumFractionDigits:dec,maximumFractionDigits:dec});
+                requestAnimationFrame(step);
+            } else {
+                el.textContent=t;
+            }
+        };
+        requestAnimationFrame(step);
+    });
+}
+const nav=document.getElementById('nav');
+const app=document.getElementById('app');
+let lastIndX=null;
+function buildNav(){
+    nav.innerHTML='<div class="ind"></div>'+Object.keys(pages).map(k=>
+        `<button data-p="${k}" onclick="go('${k}')"><i>${ICON[k]||'•'}</i>${k}</button>`
     ).join('');
 }
-function updateNavIndicator(instant) {
-    const nav = document.getElementById('nav');
-    const ind = nav.querySelector('.ind');
-    const active = nav.querySelector('button.on');
-    if (!ind || !active) return;
-    if (instant) {
-      ind.style.transition = 'none';
-      ind.style.width = active.offsetWidth + 'px';
-      ind.style.setProperty('--x', active.offsetLeft + 'px');
-      requestAnimationFrame(() => {
-        ind.style.transition = '';
-        try { active.scrollIntoView({behavior:'smooth', block:'nearest', inline:'center'}); } catch(e){}
-      });
-    } else {
-      ind.classList.add('glide');
-      setTimeout(() => ind.classList.remove('glide'), 220);
-      ind.style.width = active.offsetWidth + 'px';
-      ind.style.setProperty('--x', active.offsetLeft + 'px');
+function placeInd(instant){
+    const on=nav.querySelector('button.on'),ind=nav.querySelector('.ind');
+    if(!on||!ind)return;
+    const x=on.offsetLeft,w=on.offsetWidth;
+    if(instant||lastIndX===null){ind.style.transition='none';}
+    const moved=lastIndX!==null&&Math.abs(lastIndX-x)>4;
+    ind.style.setProperty('--x',x+'px');
+    ind.style.width=w+'px';
+    if(instant||lastIndX===null){void ind.offsetWidth;ind.style.transition='';}
+    else if(moved){
+        ind.classList.add('glide');
+        setTimeout(()=>ind.classList.remove('glide'),220);
+    }
+    lastIndX=x;
+    nav.scrollLeft=x-(nav.clientWidth-w)/2;
+}
+function go(p) {
+    cur=p;
+    nav.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
+    placeInd(false);
+    const changed=window.lastPage!==p;
+    window.lastPage=p;
+    app.classList.remove('enter');
+    root.style.setProperty('--tint',TINT[p]||'#6fe08a');
+    app.innerHTML=pageHead(p)+pages[p]();
+    pieReset();
+    initTextareas();
+    if(changed){void app.offsetWidth;app.classList.add('enter');window.scrollTo({top:0,behavior:'smooth'});countUp();}
+}
+let activeTilt=null,ptrEvt=null,ptrRaf=0;
+document.addEventListener('pointermove',e=>{
+    if(e.pointerType==='touch')return;
+    ptrEvt=e;
+    if(!ptrRaf)ptrRaf=requestAnimationFrame(ptrFrame);
+},{passive:true});
+function ptrFrame(){
+    ptrRaf=0;
+    const e=ptrEvt;
+    if(!e)return;
+    const g=e.target.closest&&e.target.closest('.card,.stat');
+    if(activeTilt&&activeTilt!==g){
+        activeTilt.style.transform='';
+        activeTilt=null;
+    }
+    if(!g||!g.isConnected)return;
+    const r=g.getBoundingClientRect();
+    const x=e.clientX-r.left,y=e.clientY-r.top;
+    g.style.setProperty('--mx',x.toFixed(0)+'px');
+    g.style.setProperty('--my',y.toFixed(0)+'px');
+    if(g.classList.contains('stat')&&!prefersReducedMotion()){
+        const rx=((y/r.height)-0.5)*-5.5;
+        const ry=((x/r.width)-0.5)*6.5;
+        g.style.transform=`translate3d(0,-4px,0) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+        activeTilt=g;
     }
 }
-function pageHead(page) {
-    const m = PAGE_META[page] || { icon:'•', title:page, sub:'' };
-    return `<div class="ptitle">
-      <div class="pi">${m.icon}</div>
-      <div>
-        <h2>${esc(m.title)}</h2>
-        ${m.sub ? `<p>${esc(m.sub)}</p>` : ''}
-      </div>
-    </div>`;
-}
-function go(page) {
-    if (!pages[page]) page = 'Home';
-    const isFirst = !navInit;
-    cur = page;
-    buildNav(page);
-    const app = document.getElementById('app');
-    app.classList.remove('enter');
-    void app.offsetWidth; /* force reflow so animations replay */
-    let html = pageHead(page) + pages[page]();
-    if (page === 'Green leaf') html = pageHead(page) + pieCard() + pages[page];
-    if (page === 'Firewood') html = pageHead(page) + pages[page]; // fwCard already inside Firewood()
-    app.innerHTML = html;
-    app.classList.add('enter');
-    requestAnimationFrame(() => {
-      initTextareas();
-      updateNavIndicator(isFirst);
-      navInit = true;
-    });
-}
-/* pointer-move listener for card glow */
-document.addEventListener('pointermove', e => {
-  const el = e.target.closest('.card,.stat');
-  if (!el) return;
-  const r = el.getBoundingClientRect();
-  el.style.setProperty('--mx', (e.clientX - r.left) + 'px');
-  el.style.setProperty('--my', (e.clientY - r.top) + 'px');
-}, {passive:true});
-
-/* ---- report rbox + tools inside pages.Report already call dataToolsCards ---- */
-/* ---- boot ---- */
+document.addEventListener('pointerout',e=>{
+    if(activeTilt&&(!e.relatedTarget||!activeTilt.contains(e.relatedTarget))){
+        activeTilt.style.transform='';
+        activeTilt=null;
+    }
+},{passive:true});
+document.addEventListener('pointerdown',e=>{
+    const b=e.target.closest&&e.target.closest('button.p,.del,button.gh,.seg button');
+    if(!b||prefersReducedMotion())return;
+    const r=b.getBoundingClientRect(),d=Math.max(r.width,r.height)*1.9;
+    const s=document.createElement('span');
+    s.className='rip';
+    s.style.cssText='width:'+d+'px;height:'+d+'px;left:'+(e.clientX-r.left-d/2)+'px;top:'+(e.clientY-r.top-d/2)+'px';
+    b.appendChild(s);
+    setTimeout(()=>s.remove(),650);
+});
+let rzT=0;
+addEventListener('resize',()=>{
+    clearTimeout(rzT);
+    rzT=setTimeout(()=>{placeInd(true);initTextareas();},140);
+});
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{placeInd(true);initTextareas();});
+(function(){
+    if(prefersReducedMotion())return;
+    const c=document.createElement('div');
+    c.className='leafbg';
+    for(let i=0;i<8;i++){
+        const s=document.createElement('span');
+        const sz=8+Math.random()*18;
+        s.style.width=sz+'px';
+        s.style.height=sz+'px';
+        s.style.left=(4+Math.random()*92)+'%';
+        s.style.animationDuration=(22+Math.random()*22)+'s';
+        s.style.animationDelay=(-Math.random()*36)+'s';
+        c.appendChild(s);
+    }
+    document.body.prepend(c);
+})();
+buildNav();
+go('Home');
 loadFromServer(false);
 </script>
-</body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6c7b04b4f8a7c1e',t:'MTc5NzY5Njc0NA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6c7b04b4f8a7c1e',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
